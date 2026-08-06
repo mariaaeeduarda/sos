@@ -1,0 +1,10 @@
+{
+  "name": "Rede de Proteção à Mulher - Sos Mulher",
+  "description": "Aplicativo discreto de apoio, contato direto com a Polícia (190), Central 180, Delegacias da Mulher (DEAM), CRAM e Botão de Pânico com compartilhamento de GPS.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
