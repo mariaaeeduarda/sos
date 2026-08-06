@@ -16,12 +16,27 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   const [isActivating, setIsActivating] = useState(false);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [activeAlert, setActiveAlert] = useState<PanicAlertLog | null>(null);
+  // Helper key and function for local storage location caching
+  const LOCAL_STORAGE_GPS_KEY = 'sos_mulher_accepted_gps_location';
+
+  const loadSavedLocation = () => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_GPS_KEY);
+      if (saved) {
+        return JSON.parse(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return null;
+  };
+
   const [gpsLocation, setGpsLocation] = useState<{
     lat: number;
     lng: number;
     accuracy: number;
     address?: string;
-  } | null>(null);
+  } | null>(loadSavedLocation);
 
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [isLoadingGps, setIsLoadingGps] = useState(false);
@@ -33,54 +48,107 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   const countdownRef = useRef<any>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
+  const isFetchingGpsRef = useRef(false);
+
+  // Helper to update GPS state and write to localStorage
+  const saveAndSetGpsLocation = (locData: { lat: number; lng: number; accuracy: number; address?: string }) => {
+    setGpsLocation(locData);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_GPS_KEY, JSON.stringify(locData));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   // Obtain GPS Location automatically on mount or refresh
-  const getGpsPosition = () => {
-    setIsLoadingGps(true);
+  const getGpsPosition = (forceInteractive = false) => {
+    if (isFetchingGpsRef.current) return;
+    isFetchingGpsRef.current = true;
+
+    const cachedLoc = loadSavedLocation();
+
+    // Only show loading state if there's no saved location or user clicked refresh button explicitly
+    if (!cachedLoc || forceInteractive) {
+      setIsLoadingGps(true);
+    }
     setGpsError(null);
 
     if (!navigator.geolocation) {
-      setGpsError('Geolocalização não é suportada por este dispositivo.');
+      if (!cachedLoc) {
+        const fallback = {
+          lat: -19.8758,
+          lng: -44.9839,
+          accuracy: 80,
+          address: 'Nova Serrana, MG (Localização de referência)',
+        };
+        saveAndSetGpsLocation(fallback);
+        setGpsError('Geolocalização não é suportada por este dispositivo.');
+      }
       setIsLoadingGps(false);
+      isFetchingGpsRef.current = false;
       return;
     }
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        setGpsLocation({
-          lat: latitude,
-          lng: longitude,
-          accuracy: Math.round(accuracy),
-        });
-        setIsLoadingGps(false);
+    const handleSuccess = (pos: GeolocationPosition) => {
+      const { latitude, longitude, accuracy } = pos.coords;
+      const roundedAccuracy = Math.round(accuracy);
 
-        // Fetch reverse geocode address via API
-        try {
-          const res = await fetch(`/api/geocode?lat=${latitude}&lng=${longitude}`);
-          if (res.ok) {
-            const data = await res.json();
-            if (data.display_name) {
-              setGpsLocation((prev) => prev ? { ...prev, address: data.display_name } : null);
-            }
+      const newLoc = {
+        lat: latitude,
+        lng: longitude,
+        accuracy: roundedAccuracy,
+        address: gpsLocation?.address || `Coordenadas: ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`,
+      };
+
+      saveAndSetGpsLocation(newLoc);
+      setIsLoadingGps(false);
+      setGpsError(null);
+      isFetchingGpsRef.current = false;
+
+      // Fetch reverse geocode address via API without blocking UI
+      fetch(`/api/geocode?lat=${latitude}&lng=${longitude}`)
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.display_name) {
+            saveAndSetGpsLocation({
+              ...newLoc,
+              address: data.display_name,
+            });
           }
-        } catch {
-          // ignore error fallback
-        }
-      },
-      (err) => {
-        console.warn('Erro ao obter GPS:', err);
-        setGpsError('GPS indisponível no momento. O alerta usará localização estimada.');
-        // Fallback coordinates (São Paulo center) for testing preview
-        setGpsLocation({
-          lat: -23.5505,
-          lng: -46.6333,
-          accuracy: 50,
-          address: 'São Paulo, SP (Localização de referência)',
+        })
+        .catch(() => {
+          // ignore geocode error
         });
-        setIsLoadingGps(false);
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    };
+
+    const handleError = (err: GeolocationPositionError) => {
+      console.warn('Aviso ao obter localização GPS:', err);
+      // If we already have a saved location from previous acceptance, DO NOT show error or overwrite!
+      if (!cachedLoc) {
+        const fallback = {
+          lat: -19.8758,
+          lng: -44.9839,
+          accuracy: 80,
+          address: 'Nova Serrana, MG (Localização de referência)',
+        };
+        saveAndSetGpsLocation(fallback);
+        setGpsError('GPS indisponível. Usando localização aproximada de Nova Serrana.');
+      } else {
+        setGpsError(null);
+      }
+      setIsLoadingGps(false);
+      isFetchingGpsRef.current = false;
+    };
+
+    // Single clean call using high maximumAge (5 minutes) so browser re-uses granted permission
+    navigator.geolocation.getCurrentPosition(
+      handleSuccess,
+      handleError,
+      {
+        enableHighAccuracy: false,
+        timeout: 8000,
+        maximumAge: 300000, // 5 minutes cache
+      }
     );
   };
 
@@ -275,7 +343,7 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
           </div>
         </div>
         <button
-          onClick={getGpsPosition}
+          onClick={() => getGpsPosition(true)}
           className="p-1.5 text-pink-300 hover:text-white transition flex-shrink-0"
           title="Atualizar GPS"
         >
