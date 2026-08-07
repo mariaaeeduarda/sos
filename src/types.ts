@@ -49,3 +49,11 @@ export interface LegalGuideItem {
 }
 
 export type DisguiseMode = 'NONE' | 'CALCULATOR' | 'RECIPES' | 'WEATHER' | 'NOTES';
+
+export type AppIconType = 'shield' | 'heart' | 'calculator' | 'utensils' | 'sun' | 'file' | 'flower' | 'sparkles' | 'book' | 'lock' | 'smile';
+
+export interface AppCustomization {
+  name: string;
+  subtitle: string;
+  icon: AppIconType;
+}

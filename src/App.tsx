@@ -7,10 +7,28 @@ import { SupportLocator } from './components/SupportLocator';
 import { RightsAndGuides } from './components/RightsAndGuides';
 import { ContactsManager } from './components/ContactsManager';
 import { AIAssistantModal } from './components/AIAssistantModal';
-import { EmergencyContact, DisguiseMode, ServiceCategory } from './types';
-import { Phone, Building2, BookOpen, Users, Sparkles, Shield, Trash2, Heart } from 'lucide-react';
+import { AppCustomizerModal } from './components/AppCustomizerModal';
+import { EmergencyContact, DisguiseMode, ServiceCategory, AppCustomization } from './types';
+import { Phone, Building2, BookOpen, Users, Sparkles, Shield, Trash2, Palette } from 'lucide-react';
+
+const LOCAL_STORAGE_CUSTOMIZATION_KEY = 'sos_mulher_custom_app_config';
 
 export default function App() {
+  // Saved App Customization (Name & Icon)
+  const [appCustomization, setAppCustomization] = useState<AppCustomization>(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_STORAGE_CUSTOMIZATION_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // fallback
+    }
+    return {
+      name: 'SOS Mulher • Nova Serrana & Região',
+      subtitle: 'Apoio discreto, contatos de emergência e botão de pânico GPS',
+      icon: 'shield',
+    };
+  });
+
   // Saved Emergency Contacts state from localStorage
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => {
     try {
@@ -39,8 +57,25 @@ export default function App() {
   // Modals state
   const [showContactsModal, setShowContactsModal] = useState(false);
   const [showAiModal, setShowAiModal] = useState(false);
+  const [showCustomizerModal, setShowCustomizerModal] = useState(false);
   const [aiInitialTopic, setAiInitialTopic] = useState<string | undefined>(undefined);
   const [initialLocatorCategory, setInitialLocatorCategory] = useState<ServiceCategory | null>(null);
+
+  // Update document title dynamically based on app name for discretion
+  useEffect(() => {
+    if (appCustomization.name) {
+      document.title = appCustomization.name;
+    }
+  }, [appCustomization]);
+
+  const handleSaveCustomization = (updated: AppCustomization) => {
+    setAppCustomization(updated);
+    try {
+      localStorage.setItem(LOCAL_STORAGE_CUSTOMIZATION_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+  };
 
   // Save contacts to localStorage
   const handleSaveContacts = (updated: EmergencyContact[]) => {
@@ -86,8 +121,11 @@ export default function App() {
           const mainBtn = document.getElementById('panic-main-btn');
           if (mainBtn) mainBtn.scrollIntoView({ behavior: 'smooth' });
         }}
+        onOpenCustomizer={() => setShowCustomizerModal(true)}
         disguiseMode={disguiseMode}
+        customization={appCustomization}
       />
+
 
       {/* Main Container */}
       <main className="max-w-4xl mx-auto w-full px-3 sm:px-6 py-5 sm:py-6 space-y-6 flex-1">
@@ -235,6 +273,15 @@ export default function App() {
         onClose={() => setShowAiModal(false)}
         initialTopic={aiInitialTopic}
       />
+
+      {/* App Customizer Modal (Name & Icon customization) */}
+      <AppCustomizerModal
+        isOpen={showCustomizerModal}
+        onClose={() => setShowCustomizerModal(false)}
+        currentCustomization={appCustomization}
+        onSave={handleSaveCustomization}
+      />
     </div>
   );
 }
+

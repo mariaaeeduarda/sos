@@ -1,6 +1,154 @@
-import React, { useState } from 'react';
-import { Calculator, Utensils, CloudSun, FileText, Lock, ArrowLeft } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Calculator, Utensils, CloudSun, FileText, Lock, ArrowLeft, RefreshCw, MapPin } from 'lucide-react';
 import { DisguiseMode } from '../types';
+
+interface DisguiseScreensProps {
+  mode: DisguiseMode;
+  onExitDisguise: () => void;
+}
+
+const WeatherDisguiseScreen: React.FC<{ onExitDisguise: () => void }> = ({ onExitDisguise }) => {
+  const [weatherData, setWeatherData] = useState<{
+    cityName: string;
+    temp: number;
+    condition: string;
+    icon: string;
+    tempMax: number;
+    tempMin: number;
+    updatedAt: string;
+    forecast: Array<{ day: string; tempMax: number; tempMin: number; icon: string; text: string }>;
+  } | null>(null);
+
+  const [loading, setLoading] = useState(true);
+
+  const fetchWeather = (forceRefresh = false) => {
+    setLoading(true);
+    let lat = -19.8758;
+    let lng = -44.9839;
+
+    try {
+      const saved = localStorage.getItem('sos_mulher_accepted_gps_location');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.lat && parsed.lng) {
+          lat = parsed.lat;
+          lng = parsed.lng;
+        }
+      }
+    } catch {
+      // ignore localstorage
+    }
+
+    fetch(`/api/weather?lat=${lat}&lng=${lng}`)
+      .then((res) => res.json())
+      .then((data) => {
+        setWeatherData(data);
+        setLoading(false);
+      })
+      .catch(() => {
+        setWeatherData({
+          cityName: 'Nova Serrana, MG',
+          temp: 24,
+          condition: 'Parcialmente Nublado',
+          icon: '⛅',
+          tempMax: 27,
+          tempMin: 19,
+          updatedAt: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          forecast: [
+            { day: 'Hoje', tempMax: 27, tempMin: 19, icon: '⛅', text: 'Parcialmente Nublado' },
+            { day: 'Amanhã', tempMax: 28, tempMin: 20, icon: '☀️', text: 'Ensolarado' },
+            { day: 'Sexta', tempMax: 25, tempMin: 18, icon: '🌦️', text: 'Pancadas de Chuva' },
+            { day: 'Sábado', tempMax: 26, tempMin: 19, icon: '⛅', text: 'Parcialmente Nublado' },
+          ],
+        });
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    fetchWeather();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-sky-500 via-sky-600 to-indigo-700 text-white p-5 max-w-md mx-auto font-sans flex flex-col justify-between">
+      <div>
+        <header className="flex justify-between items-center mb-4">
+          <div className="flex items-center gap-2">
+            <CloudSun className="w-7 h-7 text-amber-200" />
+            <span className="font-bold text-lg">Clima & Tempo Local</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => fetchWeather(true)}
+              className="p-1.5 text-sky-100 hover:text-white bg-white/10 hover:bg-white/20 rounded-lg transition"
+              title="Atualizar clima da minha localização"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+            <button 
+              onClick={onExitDisguise}
+              className="opacity-30 hover:opacity-100 p-1.5 text-white bg-white/10 hover:bg-white/20 rounded-lg transition"
+              title="Sair do modo disfarce"
+            >
+              <Lock className="w-4 h-4" />
+            </button>
+          </div>
+        </header>
+
+        {/* Location Pill */}
+        <div className="flex items-center justify-center gap-1.5 text-xs bg-white/15 backdrop-blur-md px-3.5 py-1.5 rounded-full w-fit mx-auto mb-6 border border-white/10">
+          <MapPin className="w-3.5 h-3.5 text-amber-300" />
+          <span className="font-semibold text-sky-50">
+            {weatherData ? weatherData.cityName : 'Nova Serrana, MG'}
+          </span>
+          <span className="text-[10px] text-sky-200/80">• Tempo Real</span>
+        </div>
+
+        {/* Main Weather Display */}
+        <div className="text-center my-6">
+          <div className="text-6xl font-black my-2 flex items-center justify-center gap-2">
+            <span>{weatherData?.icon || '⛅'}</span>
+            <span>{weatherData ? `${weatherData.temp}°C` : '24°C'}</span>
+          </div>
+          <div className="text-lg font-medium text-sky-100">
+            {weatherData?.condition || 'Parcialmente Nublado'}
+          </div>
+          <div className="text-xs text-sky-200/80 mt-1">
+            Máx: {weatherData?.tempMax || 27}°C • Mín: {weatherData?.tempMin || 19}°C
+          </div>
+          {weatherData?.updatedAt && (
+            <div className="text-[10px] text-sky-200/60 mt-2">
+              Atualizado hoje às {weatherData.updatedAt}
+            </div>
+          )}
+        </div>
+
+        {/* 5 Day Forecast */}
+        <div className="bg-white/15 backdrop-blur-md rounded-3xl p-4 mb-4 border border-white/10">
+          <div className="text-xs font-bold uppercase tracking-wider mb-3 text-sky-100 flex items-center justify-between">
+            <span>Previsão Local</span>
+            <span className="text-[10px] text-sky-200/70">Fiel à sua região</span>
+          </div>
+          <div className="space-y-2.5 text-xs sm:text-sm">
+            {(weatherData?.forecast || []).map((f, idx) => (
+              <div key={idx} className="flex justify-between items-center py-1 border-b border-white/10 last:border-0">
+                <span className="font-semibold w-16">{f.day}</span>
+                <span className="text-base">{f.icon}</span>
+                <span className="text-sky-100 text-right font-medium">
+                  {f.tempMax}° / <span className="text-sky-300">{f.tempMin}°C</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="text-center text-[10px] text-sky-200/50 py-2">
+        Previsão meteorológica automática em tempo real para sua geolocalização.
+      </div>
+    </div>
+  );
+};
 
 interface DisguiseScreensProps {
   mode: DisguiseMode;
@@ -269,39 +417,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({ mode, onExitDi
 
   // Render Weather Mode
   if (mode === 'WEATHER') {
-    return (
-      <div className="min-h-screen bg-gradient-to-b from-sky-400 to-sky-600 text-white p-5 max-w-md mx-auto font-sans">
-        <header className="flex justify-between items-center mb-6">
-          <div className="flex items-center gap-2">
-            <CloudSun className="w-7 h-7" />
-            <span className="font-bold text-lg">Clima & Tempo</span>
-          </div>
-          <button 
-            onClick={onExitDisguise}
-            className="opacity-20 hover:opacity-100 p-2 text-white transition"
-          >
-            <Lock className="w-5 h-5" />
-          </button>
-        </header>
-
-        <div className="text-center my-8">
-          <div className="text-xl font-medium tracking-wide">São Paulo, BR</div>
-          <div className="text-6xl font-light my-3">23°C</div>
-          <div className="text-sm font-medium opacity-90">Parcialmente Nublado</div>
-          <div className="text-xs opacity-75 mt-1">Máx: 26° • Mín: 18°</div>
-        </div>
-
-        <div className="bg-white/20 backdrop-blur-md rounded-2xl p-4 mb-4">
-          <div className="text-xs font-semibold uppercase tracking-wider mb-3 opacity-80">Previsão 5 Dias</div>
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span>Hoje</span><span>⛅ 23°</span></div>
-            <div className="flex justify-between"><span>Amanhã</span><span>☀️ 26°</span></div>
-            <div className="flex justify-between"><span>Sexta</span><span>🌧️ 20°</span></div>
-            <div className="flex justify-between"><span>Sábado</span><span>⛅ 22°</span></div>
-          </div>
-        </div>
-      </div>
-    );
+    return <WeatherDisguiseScreen onExitDisguise={onExitDisguise} />;
   }
 
   // Render Notes Mode (default fallback for disguise)
