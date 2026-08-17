@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Send, X, Shield, Bot, User, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Sparkles, Send, X, Bot, RefreshCw, AlertTriangle } from 'lucide-react';
 
 interface Message {
   id: string;
@@ -17,13 +17,12 @@ interface AIAssistantModalProps {
 export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
   isOpen,
   onClose,
-  initialTopic,
 }) => {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Olá. Sou a Aura, sua assistente virtual de orientação sobre Direitos da Mulher, Medidas Protetivas e Segurança Pessoal. Como posso te orientar hoje? (Suas perguntas são privadas e não ficam salvas no servidor).',
+      text: 'Olá! Sou a Aura, assistente de orientação sobre Direitos da Mulher, Medidas Protetivas e Segurança. Como posso te orientar hoje? (Suas perguntas são privadas e anônimas).',
       timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
@@ -88,69 +87,69 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 animate-fade-in">
-      <div className="bg-[#25162a] w-full max-w-lg rounded-3xl shadow-2xl border border-white/10 flex flex-col h-[90vh] max-h-[650px] overflow-hidden text-white">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white w-full max-w-lg rounded-3xl border border-slate-200 flex flex-col h-[85vh] max-h-[600px] overflow-hidden text-slate-800 shadow-2xl">
         {/* Modal Header */}
-        <div className="bg-[#2d1b36] p-4 text-white flex items-center justify-between border-b border-white/5">
+        <div className="bg-slate-50 p-4 flex items-center justify-between border-b border-slate-150">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-pink-500/20 text-pink-300 rounded-2xl border border-pink-500/30">
-              <Sparkles className="w-5 h-5 text-pink-400 animate-pulse" />
+            <div className="p-2.5 bg-[#fce7f3] text-[#701a75] rounded-2xl border border-pink-200">
+              <Sparkles className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-white flex items-center gap-1.5">
-                <span>Aura - Orientação Segura IA</span>
+              <h3 className="font-bold text-sm text-slate-900">
+                Aura - Assistente de Orientação
               </h3>
-              <p className="text-[11px] text-pink-200/60">
-                Respostas informativas e confidenciais
+              <p className="text-[11px] text-slate-500">
+                Orientação jurídica e de segurança sigilosa
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-2 text-pink-200/60 hover:text-white rounded-full hover:bg-white/10 transition"
+            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200 transition"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Emergency Alert Bar inside Assistant */}
-        <div className="bg-rose-500/10 border-b border-rose-500/20 p-2.5 text-[11px] text-rose-200 flex items-center justify-between">
-          <div className="flex items-center gap-1.5">
-            <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
-            <span>Em risco de agressão física imediata?</span>
+        <div className="bg-rose-50 border-b border-rose-100 px-4 py-2 text-[11px] text-rose-800 flex items-center justify-between">
+          <div className="flex items-center gap-1.5 font-medium">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+            <span>Em perigo imediato?</span>
           </div>
           <a
             href="tel:190"
-            className="font-bold text-white bg-rose-600 hover:bg-rose-500 px-3 py-1 rounded-full text-xs transition"
+            className="font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1 rounded-xl text-xs transition shadow-xs"
           >
             Ligar 190
           </a>
         </div>
 
         {/* Chat Body */}
-        <div className="flex-1 p-4 overflow-y-auto space-y-3 bg.1a0f1d bg-[#1a0f1d]/50">
+        <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#f8fafc]">
           {messages.map((m) => (
             <div
               key={m.id}
               className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
             >
               {m.sender === 'assistant' && (
-                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-pink-500 to-purple-600 text-white flex items-center justify-center flex-shrink-0 text-xs mt-1 shadow-sm">
+                <div className="w-7 h-7 rounded-xl bg-[#fce7f3] text-[#701a75] flex items-center justify-center shrink-0 text-xs mt-0.5 border border-pink-200 shadow-xs">
                   <Bot className="w-4 h-4" />
                 </div>
               )}
 
               <div
-                className={`max-w-[82%] p-4 rounded-3xl text-xs sm:text-sm leading-relaxed ${
+                className={`max-w-[85%] p-3.5 rounded-3xl text-xs leading-relaxed ${
                   m.sender === 'user'
-                    ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white rounded-br-none shadow-md'
-                    : 'bg-[#2d1b36] text-pink-100 border border-white/5 rounded-bl-none shadow-sm'
+                    ? 'bg-[#701a75] text-white rounded-br-none shadow-xs'
+                    : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-none shadow-xs'
                 }`}
               >
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 <div
-                  className={`text-[10px] mt-2 text-right ${
-                    m.sender === 'user' ? 'text-pink-200' : 'text-pink-200/40'
+                  className={`text-[9px] mt-1.5 text-right ${
+                    m.sender === 'user' ? 'text-pink-200' : 'text-slate-400'
                   }`}
                 >
                   {m.timestamp}
@@ -160,20 +159,20 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
           ))}
 
           {isLoading && (
-            <div className="flex gap-2.5 items-center text-xs text-pink-200 bg-[#2d1b36] p-3.5 rounded-2xl border border-white/5 max-w-[220px]">
-              <RefreshCw className="w-4 h-4 animate-spin text-pink-400" />
-              <span>Consultando normas legais...</span>
+            <div className="flex gap-2 items-center text-xs text-slate-600 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs max-w-[200px]">
+              <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#701a75]" />
+              <span>Buscando resposta...</span>
             </div>
           )}
         </div>
 
         {/* Quick Prompts */}
-        <div className="px-3.5 py-2.5 bg-[#2d1b36] border-t border-white/5 flex items-center gap-2 overflow-x-auto text-[11px] scrollbar-none">
+        <div className="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
           {quickPrompts.map((p, idx) => (
             <button
               key={idx}
               onClick={() => handleSend(p)}
-              className="bg-[#25162a] hover:bg-[#3a2245] text-pink-200/80 hover:text-white px-3 py-1.5 rounded-xl whitespace-nowrap border border-white/5 transition font-medium flex-shrink-0"
+              className="bg-white hover:bg-pink-50 text-slate-700 hover:text-[#701a75] px-3 py-1.5 rounded-xl whitespace-nowrap border border-slate-200 transition shrink-0 shadow-xs"
             >
               {p}
             </button>
@@ -181,19 +180,19 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
         </div>
 
         {/* Input Bar */}
-        <div className="p-3.5 bg-[#25162a] border-t border-white/5 flex items-center gap-2">
+        <div className="p-3.5 bg-white border-t border-slate-200 flex items-center gap-2">
           <input
             type="text"
-            placeholder="Digite sua dúvida legal ou de segurança..."
+            placeholder="Digite sua dúvida de segurança ou direitos..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            className="flex-1 px-4 py-2.5 bg-[#2d1b36] border border-white/10 rounded-2xl text-xs text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-500/60 transition"
+            className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
           />
           <button
             onClick={() => handleSend()}
             disabled={!inputText.trim() || isLoading}
-            className="p-2.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 disabled:opacity-40 text-white rounded-2xl transition shadow-md"
+            className="p-2.5 bg-[#fce7f3] hover:bg-pink-200 disabled:opacity-40 text-[#831843] border border-pink-200 rounded-2xl transition"
           >
             <Send className="w-4 h-4" />
           </button>

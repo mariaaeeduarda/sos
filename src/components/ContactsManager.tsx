@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { UserPlus, Trash2, Phone, Star, Shield, Check, X, AlertCircle } from 'lucide-react';
+import { UserPlus, Trash2, Phone, Star, Shield, X, AlertCircle, Users, Send, PhoneCall, Check } from 'lucide-react';
 import { EmergencyContact } from '../types';
 
 interface ContactsManagerProps {
@@ -18,6 +18,76 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
   const [relationship, setRelationship] = useState('Mãe');
   const [isPrimary, setIsPrimary] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const getCleanPhoneDigits = (rawPhone: string) => {
+    return rawPhone.replace(/\D/g, '');
+  };
+
+  const getTelHref = (rawPhone: string) => {
+    const digits = getCleanPhoneDigits(rawPhone);
+    if (!digits) return '#';
+    if (digits.startsWith('55') && digits.length >= 12) {
+      return `tel:+${digits}`;
+    }
+    return `tel:+55${digits}`;
+  };
+
+  const getWhatsAppUrl = (rawPhone: string) => {
+    const digits = getCleanPhoneDigits(rawPhone);
+    const phone55 = digits.startsWith('55') && digits.length >= 12 ? digits : `55${digits}`;
+    const msg = encodeURIComponent(
+      `🚨 ALERTA DE EMERGÊNCIA (SOS MULHER) 🚨\nPreciso de apoio urgente! Por favor me responda ou retorne a ligação.`
+    );
+    return `https://api.whatsapp.com/send?phone=${phone55}&text=${msg}`;
+  };
+
+  const makeDirectPhoneCall = (rawPhone: string, contactName?: string) => {
+    const telHref = getTelHref(rawPhone);
+    if (telHref === '#') {
+      setToastMsg('Número de telefone inválido para ligação.');
+      setTimeout(() => setToastMsg(null), 3000);
+      return;
+    }
+
+    try {
+      window.location.href = telHref;
+    } catch {
+      // ignore
+    }
+
+    setToastMsg(`Discando para ${contactName || rawPhone}...`);
+    setTimeout(() => setToastMsg(null), 4000);
+  };
+
+  const contactPerson = (c: EmergencyContact, mode: 'both' | 'whatsapp' | 'call') => {
+    const cleanDigits = getCleanPhoneDigits(c.phone);
+    if (!cleanDigits) {
+      setToastMsg('Número de telefone inválido.');
+      setTimeout(() => setToastMsg(null), 3000);
+      return;
+    }
+
+    const waUrl = getWhatsAppUrl(c.phone);
+    const telHref = getTelHref(c.phone);
+
+    if (mode === 'both') {
+      window.open(waUrl, '_blank');
+      try {
+        window.location.href = telHref;
+      } catch {
+        // ignore
+      }
+      setToastMsg(`WhatsApp aberto e discando para ${c.name}...`);
+    } else if (mode === 'whatsapp') {
+      window.open(waUrl, '_blank');
+      setToastMsg(`WhatsApp aberto com ${c.name}.`);
+    } else if (mode === 'call') {
+      makeDirectPhoneCall(c.phone, c.name);
+    }
+
+    setTimeout(() => setToastMsg(null), 4000);
+  };
 
   const handleAddContact = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,156 +137,188 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
   };
 
   return (
-    <div className="bg-[#25162a] text-white rounded-3xl p-5 sm:p-6 border border-white/10 shadow-2xl max-w-lg mx-auto">
-      <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
+    <div className="bg-white text-slate-800 rounded-3xl p-5 sm:p-6 border border-slate-200/80 max-w-lg mx-auto shadow-sm space-y-4">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-150">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-pink-500/20 text-pink-400 rounded-2xl border border-pink-500/30">
-            <Shield className="w-5 h-5" />
+          <div className="p-2.5 bg-[#fce7f3] text-[#701a75] rounded-2xl border border-pink-200">
+            <Users className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="font-bold text-lg text-white">Contatos de Confiança</h3>
-            <p className="text-xs text-pink-200/60">Recebem seu GPS ao acionar o Botão de Pânico</p>
+            <h3 className="font-bold text-base text-slate-900">Circles - Rede de Confiança</h3>
+            <p className="text-xs text-slate-500">Contatos que recebem seu GPS em tempo real</p>
           </div>
         </div>
         {onClose && (
           <button
             onClick={onClose}
-            className="p-2 text-pink-200/60 hover:text-white rounded-full hover:bg-white/10 transition"
+            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         )}
       </div>
 
       {/* Add New Contact Form */}
-      <form onSubmit={handleAddContact} className="bg-[#2d1b36] border border-white/5 rounded-3xl p-4 mb-5 space-y-3.5">
-        <h4 className="font-bold text-xs uppercase tracking-wider text-pink-300 flex items-center gap-2">
-          <UserPlus className="w-4 h-4 text-pink-400" /> + Adicionar Contato Seguro
+      <form onSubmit={handleAddContact} className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+        <h4 className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
+          <UserPlus className="w-3.5 h-3.5 text-[#701a75]" /> Adicionar Contato ao Círculo
         </h4>
 
         {errorMsg && (
-          <div className="p-3 bg-rose-500/20 border border-rose-500/40 text-rose-200 rounded-2xl text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-400" />
+          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <div>
-            <label className="block text-xs font-medium text-pink-200/80 mb-1">Nome Completo</label>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">Nome</label>
             <input
               type="text"
-              placeholder="Ex: Maria (Irmã)"
+              placeholder="Ex: Maria"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[#25162a] border border-white/10 rounded-2xl text-xs text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-500/60 transition"
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 transition"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-pink-200/80 mb-1">Telefone (com DDD)</label>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">Telefone (com DDD)</label>
             <input
               type="tel"
               placeholder="(37) 99999-9999"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[#25162a] border border-white/10 rounded-2xl text-xs text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-500/60 transition"
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 transition"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center pt-1">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-center pt-0.5">
           <div>
-            <label className="block text-xs font-medium text-pink-200/80 mb-1">Vínculo de Confiança</label>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">Vínculo</label>
             <select
               value={relationship}
               onChange={(e) => setRelationship(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-[#25162a] border border-white/10 rounded-2xl text-xs text-white focus:outline-none focus:border-pink-500/60 transition cursor-pointer"
+              className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-700 focus:outline-none focus:border-pink-300 transition cursor-pointer"
             >
-              <option value="Mãe / Pai" className="bg-[#25162a]">Mãe / Pai</option>
-              <option value="Irmã / Irmão" className="bg-[#25162a]">Irmã / Irmão</option>
-              <option value="Amiga de Confiança" className="bg-[#25162a]">Amiga de Confiança</option>
-              <option value="Vizinha de Confiança" className="bg-[#25162a]">Vizinha de Confiança</option>
-              <option value="Advogada / Apoio" className="bg-[#25162a]">Advogada / Apoio</option>
-              <option value="Outro" className="bg-[#25162a]">Outro</option>
+              <option value="Mãe / Pai">Mãe / Pai</option>
+              <option value="Irmã / Irmão">Irmã / Irmão</option>
+              <option value="Amiga de Confiança">Amiga de Confiança</option>
+              <option value="Vizinha de Confiança">Vizinha de Confiança</option>
+              <option value="Advogada / Apoio">Advogada / Apoio</option>
+              <option value="Outro">Outro</option>
             </select>
           </div>
 
-          <div className="flex items-center gap-2 pt-4 sm:pt-0">
+          <div className="flex items-center gap-2 pt-3 sm:pt-4">
             <input
               type="checkbox"
               id="isPrimaryCheck"
               checked={isPrimary}
               onChange={(e) => setIsPrimary(e.target.checked)}
-              className="w-4 h-4 accent-pink-500 rounded focus:ring-pink-500"
+              className="w-4 h-4 accent-[#701a75] rounded"
             />
-            <label htmlFor="isPrimaryCheck" className="text-xs text-pink-200/90 font-medium cursor-pointer">
-              Contato Principal de Urgência
+            <label htmlFor="isPrimaryCheck" className="text-xs text-slate-700 font-medium cursor-pointer select-none">
+              Contato Principal
             </label>
           </div>
         </div>
 
         <button
           type="submit"
-          className="w-full bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold py-2.5 rounded-2xl text-xs transition shadow-md mt-2"
+          className="w-full bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200 font-bold py-2.5 rounded-2xl text-xs transition shadow-xs mt-1"
         >
-          Salvar Contato de Confiança
+          Salvar no Círculo de Confiança
         </button>
       </form>
 
+      {/* Toast Feedback */}
+      {toastMsg && (
+        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 shadow-xs">
+          <Check className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{toastMsg}</span>
+        </div>
+      )}
+
       {/* Saved Contacts List */}
-      <div className="space-y-3">
-        <h4 className="font-bold text-xs uppercase tracking-wider text-pink-200/60">
-          Contatos Cadastrados ({contacts.length})
+      <div className="space-y-2">
+        <h4 className="font-bold text-xs text-slate-700">
+          Contatos no Círculo ({contacts.length})
         </h4>
 
         {contacts.length === 0 ? (
-          <div className="text-center py-6 text-pink-200/50 bg-[#2d1b36] rounded-2xl border border-dashed border-white/10 text-xs p-4">
-            Nenhum contato salvo ainda. Adicione pelo menos 1 número de confiança para receber alertas de pânico com seu GPS em Nova Serrana e região.
+          <div className="text-center py-6 text-slate-500 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs p-4">
+            Nenhum contato cadastrado. Adicione pelo menos 1 contato para receber seus alertas.
           </div>
         ) : (
           contacts.map((c) => (
             <div
               key={c.id}
-              className={`p-4 rounded-2xl border flex items-center justify-between transition ${
-                c.isPrimary ? 'bg-[#381a3e] border-pink-500/40 shadow-lg' : 'bg-[#2d1b36] border-white/5'
+              className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition ${
+                c.isPrimary ? 'bg-pink-50/50 border-pink-200' : 'bg-slate-50 border-slate-200/80'
               }`}
             >
-              <div className="flex items-center gap-3.5">
-                <div className={`p-2.5 rounded-xl ${c.isPrimary ? 'bg-gradient-to-br from-pink-500 to-purple-600 text-white' : 'bg-[#25162a] text-pink-300 border border-white/5'}`}>
+              <div className="flex items-center gap-3">
+                <div className={`p-2.5 rounded-xl ${c.isPrimary ? 'bg-[#701a75] text-white' : 'bg-white text-slate-700 border border-slate-200'}`}>
                   <Phone className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-white">{c.name}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-xs text-slate-900">{c.name}</span>
                     {c.isPrimary && (
-                      <span className="bg-pink-500/20 border border-pink-500/30 text-pink-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Star className="w-3 h-3 fill-pink-400 text-pink-400" /> Principal
+                      <span className="bg-[#fce7f3] border border-pink-200 text-[#831843] text-[10px] font-bold px-2 py-0.2 rounded-full flex items-center gap-0.5">
+                        <Star className="w-2.5 h-2.5 fill-[#831843] text-[#831843]" /> Principal
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-pink-200/60 mt-0.5">
-                    {c.phone} • <span className="text-pink-300 font-medium">{c.relationship}</span>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {c.phone} • <span className="font-medium text-slate-600">{c.relationship}</span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center justify-between sm:justify-end gap-1.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-200/60">
+                <button
+                  type="button"
+                  onClick={() => contactPerson(c, 'both')}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1 shadow-xs transition"
+                  title="Enviar WhatsApp e Ligar"
+                >
+                  <Send className="w-3 h-3" />
+                  <PhoneCall className="w-3 h-3" />
+                  <span>WhatsApp + Ligar</span>
+                </button>
+
+                <a
+                  href={getTelHref(c.phone)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    makeDirectPhoneCall(c.phone, c.name);
+                  }}
+                  className="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold flex items-center gap-1 transition"
+                  title="Ligar Imediatamente"
+                >
+                  <Phone className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Ligar</span>
+                </a>
+
                 {!c.isPrimary && (
                   <button
                     onClick={() => handleSetPrimary(c.id)}
-                    className="p-1.5 text-pink-200/50 hover:text-pink-300 transition"
+                    className="p-2 text-slate-400 hover:text-[#701a75] hover:bg-slate-200/60 rounded-xl transition"
                     title="Definir como Principal"
                   >
-                    <Star className="w-4 h-4" />
+                    <Star className="w-3.5 h-3.5" />
                   </button>
                 )}
                 <button
                   onClick={() => handleDelete(c.id)}
-                  className="p-1.5 text-pink-200/50 hover:text-rose-400 transition"
+                  className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
                   title="Excluir Contato"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -225,12 +327,12 @@ export const ContactsManager: React.FC<ContactsManagerProps> = ({
       </div>
 
       {onClose && (
-        <div className="mt-6 pt-4 border-t border-white/10 text-right">
+        <div className="mt-4 pt-3 border-t border-slate-150 text-right">
           <button
             onClick={onClose}
-            className="bg-[#2d1b36] hover:bg-[#3a2245] text-white font-semibold px-6 py-2.5 rounded-2xl text-xs border border-white/10 transition"
+            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-4 py-2 rounded-2xl text-xs transition"
           >
-            Concluir
+            Fechar
           </button>
         </div>
       )}

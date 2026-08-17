@@ -6,6 +6,13 @@ export interface EmergencyContact {
   phone: string;
   relationship: string;
   isPrimary?: boolean;
+  avatarUrl?: string;
+  location?: string;
+  batteryLevel?: number;
+  lastSeen?: string;
+  statusColor?: 'emerald' | 'blue' | 'amber' | 'slate';
+  lat?: number;
+  lng?: number;
 }
 
 export interface PanicAlertLog {
@@ -56,4 +63,24 @@ export interface AppCustomization {
   name: string;
   subtitle: string;
   icon: AppIconType;
+}
+
+export interface CheckInRecord {
+  id: string;
+  timestamp: string;
+  destination: string;
+  status: 'COMPLETED' | 'MISSED' | 'EXTENDED' | 'IN_PROGRESS';
+  address?: string;
+  note?: string;
+}
+
+export interface SafetyJourney {
+  id: string;
+  startTime: string;
+  estimatedArrival: string;
+  durationMinutes: number;
+  destination: string;
+  isActive: boolean;
+  batteryLevel?: number;
+  sharedWithContacts: string[];
 }

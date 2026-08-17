@@ -41,18 +41,18 @@ export const ICON_MAP: Record<AppIconType, React.FC<{ className?: string }>> = {
 
 const PRESETS: Array<{ label: string; config: AppCustomization }> = [
   {
-    label: '🛡️ Original (SOS Mulher)',
+    label: '🛡️ SOS Mulher (Padrão)',
     config: {
-      name: 'SOS Mulher • Nova Serrana & Região',
-      subtitle: 'Apoio discreto, contatos de emergência e botão de pânico GPS',
+      name: 'SOS Mulher',
+      subtitle: 'Rede de Proteção & Apoio de Emergência',
       icon: 'shield',
     },
   },
   {
-    label: '🧮 Calculadora Financeira',
+    label: '🧮 Minhas Finanças',
     config: {
-      name: 'Minhas Finanças & Gastos',
-      subtitle: 'Controle de despesas pessoais e planejamento mensal',
+      name: 'Minhas Finanças',
+      subtitle: 'Controle de despesas e planejamento',
       icon: 'calculator',
     },
   },
@@ -60,31 +60,31 @@ const PRESETS: Array<{ label: string; config: AppCustomization }> = [
     label: '🍲 Caderno de Receitas',
     config: {
       name: 'Receitas Favoritas',
-      subtitle: 'Guia de culinária e pratos do dia a dia',
+      subtitle: 'Guia de culinária e pratos caseiros',
       icon: 'utensils',
     },
   },
   {
-    label: '☀️ Previsão do Tempo',
+    label: '☀️ Tempo & Clima',
     config: {
-      name: 'Clima & Tempo Local',
-      subtitle: 'Previsão meteorológica e temperaturas em tempo real',
+      name: 'Clima Local',
+      subtitle: 'Previsão meteorológica do dia',
       icon: 'sun',
     },
   },
   {
-    label: '📝 Bloco de Notas Pessoal',
+    label: '📝 Bloco de Notas',
     config: {
       name: 'Minhas Anotações',
-      subtitle: 'Lista de tarefas, compromissos e lembretes diários',
+      subtitle: 'Lembretes diários e compromissos',
       icon: 'file',
     },
   },
   {
-    label: '🌸 Diário Pessoal',
+    label: '🌸 Meu Diário',
     config: {
-      name: 'Meu Diário Secreto',
-      subtitle: 'Pensamentos, metas e registros do dia',
+      name: 'Meu Diário',
+      subtitle: 'Pensamentos e anotações pessoais',
       icon: 'flower',
     },
   },
@@ -120,8 +120,8 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
 
   const handleReset = () => {
     const defaultVal: AppCustomization = {
-      name: 'SOS Mulher • Nova Serrana & Região',
-      subtitle: 'Apoio discreto, contatos de emergência e botão de pânico GPS',
+      name: 'SOS Mulher',
+      subtitle: 'Rede de Proteção & Apoio de Emergência',
       icon: 'shield',
     };
     setName(defaultVal.name);
@@ -132,41 +132,41 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
   const ActiveIconComponent = ICON_MAP[selectedIcon] || Shield;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
-      <div className="bg-[#25162a] text-white border border-white/10 rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto scrollbar-thin">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="bg-white text-slate-800 border border-slate-200 rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 bg-pink-500/20 text-pink-300 rounded-xl border border-pink-500/30">
+        <div className="flex items-center justify-between border-b border-slate-150 pb-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-[#fce7f3] text-[#701a75] rounded-2xl border border-pink-200">
               <Palette className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-white">Personalizar App</h3>
-              <p className="text-xs text-pink-200/70">
-                Altere o nome e o ícone do aplicativo para sua preferência ou disfarce.
+              <h3 className="font-bold text-base text-slate-900">Personalizar Aplicativo</h3>
+              <p className="text-xs text-slate-500">
+                Altere o nome e ícone para sua preferência ou disfarce
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-pink-200/60 hover:text-white hover:bg-white/10 rounded-xl transition"
+            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Live Preview Box */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-pink-300 uppercase tracking-wider block">
-            Pré-visualização do Topo (Como aparecerá na tela)
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-semibold text-slate-600 block">
+            Pré-visualização do Topo
           </label>
-          <div className="bg-[#1a0f1d] p-4 rounded-2xl border border-white/10 flex items-center gap-3 shadow-inner">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center shadow-md shrink-0">
-              <ActiveIconComponent className="w-5 h-5 text-white" />
+          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#fce7f3] text-[#701a75] border border-pink-200 flex items-center justify-center shrink-0 shadow-xs">
+              <ActiveIconComponent className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <h1 className="font-bold text-sm text-white truncate">{name || 'Nome do Aplicativo'}</h1>
-              <p className="text-[11px] text-pink-200/60 truncate">
+              <h1 className="font-bold text-sm text-slate-900 truncate">{name || 'Nome do Aplicativo'}</h1>
+              <p className="text-xs text-slate-500 truncate">
                 {subtitle || 'Subtítulo do aplicativo'}
               </p>
             </div>
@@ -174,8 +174,8 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
         </div>
 
         {/* Presets */}
-        <div className="space-y-2">
-          <label className="text-xs font-bold text-pink-300 uppercase tracking-wider block">
+        <div className="space-y-1.5">
+          <label className="text-[11px] font-semibold text-slate-600 block">
             Modelos Rápidos de Disfarce
           </label>
           <div className="grid grid-cols-2 gap-2">
@@ -184,7 +184,7 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
                 key={idx}
                 type="button"
                 onClick={() => handleApplyPreset(preset.config)}
-                className="text-left p-2.5 bg-[#2d1b36] hover:bg-[#3a2245] border border-white/5 rounded-xl text-xs font-medium text-pink-100 transition flex items-center justify-between"
+                className="text-left p-2.5 bg-slate-50 hover:bg-pink-50 border border-slate-200 hover:border-pink-200 rounded-2xl text-xs font-semibold text-slate-700 hover:text-[#701a75] transition flex items-center justify-between truncate"
               >
                 <span className="truncate">{preset.label}</span>
               </button>
@@ -193,39 +193,39 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
         </div>
 
         {/* Custom Form */}
-        <div className="space-y-4 pt-2 border-t border-white/10">
+        <div className="space-y-3 pt-1 border-t border-slate-150">
           <div>
-            <label className="text-xs font-semibold text-pink-200 mb-1 block">
+            <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
               Nome do Aplicativo
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex: Minhas Finanças, Bloco de Notas, etc."
-              className="w-full bg-[#1a0f1d] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-500 transition"
+              placeholder="Ex: Minhas Finanças"
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
               maxLength={45}
             />
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-pink-200 mb-1 block">
-              Subtítulo / Descrição Curta
+            <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
+              Subtítulo / Descrição
             </label>
             <input
               type="text"
               value={subtitle}
               onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Ex: Anotações pessoais e diário"
-              className="w-full bg-[#1a0f1d] border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-pink-200/40 focus:outline-none focus:border-pink-500 transition"
+              placeholder="Ex: Anotações pessoais"
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
               maxLength={80}
             />
           </div>
 
           {/* Icon Selector Grid */}
           <div>
-            <label className="text-xs font-semibold text-pink-200 mb-2 block">
-              Escolha o Ícone do Aplicativo
+            <label className="text-[11px] font-semibold text-slate-600 mb-1.5 block">
+              Ícone
             </label>
             <div className="grid grid-cols-6 gap-2">
               {(Object.keys(ICON_MAP) as AppIconType[]).map((iconKey) => {
@@ -236,13 +236,13 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
                     key={iconKey}
                     type="button"
                     onClick={() => setSelectedIcon(iconKey)}
-                    className={`p-3 rounded-2xl flex flex-col items-center justify-center transition border ${
+                    className={`p-3 rounded-2xl flex items-center justify-center transition border ${
                       isSelected
-                        ? 'bg-pink-600 text-white border-pink-400 shadow-lg scale-105'
-                        : 'bg-[#1a0f1d] text-pink-200/70 hover:text-white hover:bg-white/10 border-white/5'
+                        ? 'bg-[#fce7f3] text-[#701a75] border-pink-300 ring-2 ring-pink-100 shadow-xs'
+                        : 'bg-slate-50 text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-slate-200'
                     }`}
                   >
-                    <IconComp className="w-5 h-5" />
+                    <IconComp className="w-4 h-4" />
                   </button>
                 );
               })}
@@ -251,11 +251,11 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
         </div>
 
         {/* Actions */}
-        <div className="flex items-center justify-between pt-4 border-t border-white/10">
+        <div className="flex items-center justify-between pt-3 border-t border-slate-150">
           <button
             type="button"
             onClick={handleReset}
-            className="text-xs text-pink-300/80 hover:text-white flex items-center gap-1 transition"
+            className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 transition"
           >
             <RotateCcw className="w-3.5 h-3.5" /> Padrão (SOS)
           </button>
@@ -264,16 +264,16 @@ export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-xs font-medium text-pink-200 hover:bg-white/10 transition"
+              className="px-4 py-2 rounded-2xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
             >
               Cancelar
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white transition shadow-lg flex items-center gap-1.5"
+              className="px-5 py-2 rounded-2xl text-xs font-bold bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200 transition shadow-xs flex items-center gap-1.5"
             >
-              <Check className="w-4 h-4" /> Salvar Nome e Ícone
+              <Check className="w-3.5 h-3.5" /> Salvar
             </button>
           </div>
         </div>

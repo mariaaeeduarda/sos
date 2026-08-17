@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { DisguiseScreens } from './components/DisguiseScreens';
+import { HomeSafetyHub } from './components/HomeSafetyHub';
+import { CirclesView } from './components/CirclesView';
 import { PanicButtonSection } from './components/PanicButtonSection';
 import { EmergencyCalls } from './components/EmergencyCalls';
 import { SupportLocator } from './components/SupportLocator';
@@ -8,48 +10,113 @@ import { RightsAndGuides } from './components/RightsAndGuides';
 import { ContactsManager } from './components/ContactsManager';
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { AppCustomizerModal } from './components/AppCustomizerModal';
-import { EmergencyContact, DisguiseMode, ServiceCategory, AppCustomization } from './types';
-import { Phone, Building2, BookOpen, Users, Sparkles, Shield, Trash2, Palette } from 'lucide-react';
+import { useDeviceBattery } from './hooks/useDeviceBattery';
+import { EmergencyContact, DisguiseMode, AppCustomization } from './types';
+import {
+  Home,
+  Users,
+  Compass,
+  Asterisk,
+  Settings,
+  Sparkles,
+  Shield,
+  Trash2,
+  Lock,
+  PhoneCall,
+  ArrowRight,
+  AlertTriangle,
+  Flame,
+  ShieldAlert
+} from 'lucide-react';
 
 const LOCAL_STORAGE_CUSTOMIZATION_KEY = 'sos_mulher_custom_app_config';
+
+export type MainTabType = 'HOME' | 'CIRCLES' | 'SAFEMAP' | 'SOS' | 'SETTINGS';
 
 export default function App() {
   // Saved App Customization (Name & Icon)
   const [appCustomization, setAppCustomization] = useState<AppCustomization>(() => {
     try {
       const saved = localStorage.getItem(LOCAL_STORAGE_CUSTOMIZATION_KEY);
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.name && parsed.name !== 'Serene') return parsed;
+      }
     } catch {
       // fallback
     }
     return {
-      name: 'SOS Mulher • Nova Serrana & Região',
-      subtitle: 'Apoio discreto, contatos de emergência e botão de pânico GPS',
+      name: 'SOS Mulher',
+      subtitle: 'Rede de Proteção & Apoio de Emergência',
       icon: 'shield',
     };
   });
 
-  // Saved Emergency Contacts state from localStorage
+  // Saved Emergency Contacts state from localStorage (Defaults match the screenshots)
   const [contacts, setContacts] = useState<EmergencyContact[]>(() => {
     try {
       const saved = localStorage.getItem('sos_trusted_contacts');
-      if (saved) return JSON.parse(saved);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
     } catch {
       // fallback
     }
     return [
       {
-        id: 'default-1',
-        name: 'Contato de Confiança',
-        phone: '11999999999',
-        relationship: 'Família / Amigo',
+        id: 'contact-clara',
+        name: 'Clara Silva',
+        phone: '11988887777',
+        relationship: 'Mãe',
+        location: 'Jardins, São Paulo - SP',
+        batteryLevel: 88,
+        lastSeen: 'Agora',
+        statusColor: 'emerald',
+        avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
         isPrimary: true,
+      },
+      {
+        id: 'contact-julia',
+        name: 'Júlia Santos',
+        phone: '11977776666',
+        relationship: 'Amiga (Faculdade)',
+        location: 'Av. Paulista, São Paulo - SP',
+        batteryLevel: 64,
+        lastSeen: 'Há 3 min',
+        statusColor: 'blue',
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+        isPrimary: false,
+      },
+      {
+        id: 'contact-lucas',
+        name: 'Lucas Silva',
+        phone: '11966665555',
+        relationship: 'Irmão',
+        location: 'Pinheiros, São Paulo - SP',
+        batteryLevel: 42,
+        lastSeen: 'Há 12 min',
+        statusColor: 'amber',
+        avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+        isPrimary: false,
+      },
+      {
+        id: 'contact-mariana',
+        name: 'Mariana Lima',
+        phone: '11955554444',
+        relationship: 'Prima & Colega de Apto',
+        location: 'Bela Vista, São Paulo - SP',
+        batteryLevel: 95,
+        lastSeen: 'Agora',
+        statusColor: 'amber',
+        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
+        isPrimary: false,
       },
     ];
   });
 
-  // Active Tab state: 'CALLS' | 'LOCATOR' | 'GUIDES' | 'CONTACTS'
-  const [activeTab, setActiveTab] = useState<'CALLS' | 'LOCATOR' | 'GUIDES' | 'CONTACTS'>('CALLS');
+  // Active Tab state: starts directly on HOME (Serene Home Map)
+  const [activeTab, setActiveTab] = useState<MainTabType>('HOME');
 
   // Disguise mode state
   const [disguiseMode, setDisguiseMode] = useState<DisguiseMode>('NONE');
@@ -59,7 +126,6 @@ export default function App() {
   const [showAiModal, setShowAiModal] = useState(false);
   const [showCustomizerModal, setShowCustomizerModal] = useState(false);
   const [aiInitialTopic, setAiInitialTopic] = useState<string | undefined>(undefined);
-  const [initialLocatorCategory, setInitialLocatorCategory] = useState<ServiceCategory | null>(null);
 
   // Update document title dynamically based on app name for discretion
   useEffect(() => {
@@ -92,11 +158,6 @@ export default function App() {
     setShowAiModal(true);
   };
 
-  const handleSelectLocatorCategory = (category: string) => {
-    setInitialLocatorCategory(category as ServiceCategory);
-    setActiveTab('LOCATOR');
-  };
-
   const clearSessionData = () => {
     setDisguiseMode('CALCULATOR');
   };
@@ -112,151 +173,248 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#1a0f1d] text-white font-sans flex flex-col justify-between selection:bg-pink-500 selection:text-white">
-      {/* Top Navbar */}
-      <Navbar
-        onActivateDisguise={(mode) => setDisguiseMode(mode)}
-        onOpenContactsModal={() => setShowContactsModal(true)}
-        onQuickPanic={() => {
-          const mainBtn = document.getElementById('panic-main-btn');
-          if (mainBtn) mainBtn.scrollIntoView({ behavior: 'smooth' });
-        }}
-        onOpenCustomizer={() => setShowCustomizerModal(true)}
-        disguiseMode={disguiseMode}
-        customization={appCustomization}
-      />
-
+    <div className="min-h-screen bg-[#f4f6fb] text-slate-800 font-sans flex flex-col justify-between selection:bg-pink-200 selection:text-pink-950">
+      {/* Top Navbar only shown on tabs without integrated header */}
+      {activeTab !== 'HOME' && activeTab !== 'CIRCLES' && (
+        <Navbar
+          onActivateDisguise={(mode) => setDisguiseMode(mode)}
+          onOpenContactsModal={() => setShowContactsModal(true)}
+          onQuickPanic={() => {
+            setActiveTab('SOS');
+            const mainBtn = document.getElementById('panic-main-btn');
+            if (mainBtn) mainBtn.scrollIntoView({ behavior: 'smooth' });
+          }}
+          onOpenCustomizer={() => setShowCustomizerModal(true)}
+          disguiseMode={disguiseMode}
+          customization={appCustomization}
+        />
+      )}
 
       {/* Main Container */}
-      <main className="max-w-4xl mx-auto w-full px-3 sm:px-6 py-5 sm:py-6 space-y-6 flex-1">
-        {/* Panic Button Hero */}
-        <section>
-          <PanicButtonSection
+      <main className={`w-full flex-1 ${
+        activeTab === 'HOME'
+          ? 'p-0 pb-20'
+          : activeTab === 'CIRCLES'
+          ? 'max-w-md sm:max-w-xl mx-auto px-4 sm:px-6 pt-4 pb-28'
+          : 'max-w-md sm:max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-28 space-y-4'
+      }`}>
+        {/* TAB 0: HOME / INÍCIO */}
+        {activeTab === 'HOME' && (
+          <HomeSafetyHub
             contacts={contacts}
             onOpenContactsModal={() => setShowContactsModal(true)}
+            onGoToSOS={() => setActiveTab('SOS')}
+            onGoToCalls={() => setActiveTab('SAFEMAP')}
             onActivateDisguise={() => setDisguiseMode('CALCULATOR')}
+            onGoToSettings={() => setActiveTab('SETTINGS')}
+            customization={appCustomization}
           />
-        </section>
+        )}
 
-        {/* Tab Navigation Menu */}
-        <div className="bg-[#25162a] p-1.5 rounded-2xl shadow-lg border border-white/5 flex items-center justify-between overflow-x-auto text-xs font-semibold gap-1.5 scrollbar-none">
-          <button
-            onClick={() => setActiveTab('CALLS')}
-            className={`flex-1 py-3 px-3.5 rounded-xl flex items-center justify-center gap-2 transition whitespace-nowrap ${
-              activeTab === 'CALLS'
-                ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md'
-                : 'text-pink-200/70 hover:bg-white/5'
-            }`}
-          >
-            <Phone className="w-4 h-4 text-pink-300" />
-            <span>Canais 180 / 190</span>
-          </button>
+        {/* TAB 1: CIRCLES (REDE DE CONFIANÇA - TELA IDÊNTICA AOS SCREENSHOTS NA PALETA LIGHT DO APP) */}
+        {activeTab === 'CIRCLES' && (
+          <CirclesView
+            contacts={contacts}
+            onSaveContacts={handleSaveContacts}
+            onActivateDisguise={() => setDisguiseMode('CALCULATOR')}
+            onNavigateToMap={() => setActiveTab('HOME')}
+            customization={appCustomization}
+          />
+        )}
 
-          <button
-            onClick={() => setActiveTab('LOCATOR')}
-            className={`flex-1 py-3 px-3.5 rounded-xl flex items-center justify-center gap-2 transition whitespace-nowrap ${
-              activeTab === 'LOCATOR'
-                ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md'
-                : 'text-pink-200/70 hover:bg-white/5'
-            }`}
-          >
-            <Building2 className="w-4 h-4 text-pink-300" />
-            <span>Nova Serrana & Região</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('GUIDES')}
-            className={`flex-1 py-3 px-3.5 rounded-xl flex items-center justify-center gap-2 transition whitespace-nowrap ${
-              activeTab === 'GUIDES'
-                ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md'
-                : 'text-pink-200/70 hover:bg-white/5'
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-pink-300" />
-            <span>Medidas Protetivas</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('CONTACTS')}
-            className={`flex-1 py-3 px-3.5 rounded-xl flex items-center justify-center gap-2 transition whitespace-nowrap ${
-              activeTab === 'CONTACTS'
-                ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md'
-                : 'text-pink-200/70 hover:bg-white/5'
-            }`}
-          >
-            <Users className="w-4 h-4 text-pink-300" />
-            <span>Contatos ({contacts.length})</span>
-          </button>
-        </div>
-
-        {/* Tab Content Rendering */}
-        <section className="animate-fade-in">
-          {activeTab === 'CALLS' && (
+        {/* TAB 2: LISTA DE CONTATOS DE EMERGÊNCIA (REDE DE APOIO, DEAMS E DELEGACIAS) */}
+        {activeTab === 'SAFEMAP' && (
+          <div className="space-y-4">
+            <SupportLocator />
             <EmergencyCalls
-              onSelectCategory={handleSelectLocatorCategory}
-              onOpenGuides={() => setActiveTab('GUIDES')}
+              onOpenGuides={() => setActiveTab('SETTINGS')}
             />
-          )}
+          </div>
+        )}
 
-          {activeTab === 'LOCATOR' && (
-            <SupportLocator initialCategory={initialLocatorCategory} />
-          )}
-
-          {activeTab === 'GUIDES' && (
-            <RightsAndGuides onOpenAiAssistant={openAiWithTopic} />
-          )}
-
-          {activeTab === 'CONTACTS' && (
-            <ContactsManager
+        {/* TAB 3: SOS (BOTÃO DE PÂNICO E ACIONAMENTO IMEDIATO) */}
+        {activeTab === 'SOS' && (
+          <div className="space-y-4">
+            <PanicButtonSection
               contacts={contacts}
+              onOpenContactsModal={() => setShowContactsModal(true)}
+              onActivateDisguise={() => setDisguiseMode('CALCULATOR')}
               onSaveContacts={handleSaveContacts}
             />
-          )}
-        </section>
+          </div>
+        )}
 
-        {/* Floating AI Orientation Button */}
-        <div className="bg-[#2d1b36] hover:bg-[#3a2245] transition text-white rounded-3xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl border border-white/5">
-          <div className="flex items-center gap-3.5">
-            <div className="p-3 bg-pink-500/20 text-pink-400 rounded-2xl border border-pink-500/30">
-              <Sparkles className="w-6 h-6 animate-pulse" />
+        {/* TAB 4: SETTINGS (CONFIGURAÇÕES, GUIAS, IA E DISFARCE) */}
+        {activeTab === 'SETTINGS' && (
+          <div className="space-y-4">
+            {/* Quick App Customization Tile */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-800">Configurações & Disfarce</h3>
+                  <p className="text-xs text-slate-500">Altere o nome e ícone exibidos na tela</p>
+                </div>
+                <button
+                  onClick={() => setShowCustomizerModal(true)}
+                  className="bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200 text-xs font-semibold px-3.5 py-2 rounded-2xl transition"
+                >
+                  Personalizar
+                </button>
+              </div>
             </div>
-            <div>
-              <h4 className="font-bold text-sm text-white">Dúvidas Jurídicas ou de Segurança?</h4>
-              <p className="text-xs text-pink-200/60 mt-0.5">Converse em sigilo com a Aura, assistente virtual de apoio à mulher.</p>
+
+            {/* AI Assistant Callout */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-10 h-10 rounded-2xl bg-pink-100 text-[#701a75] border border-pink-200/60 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <h4 className="font-semibold text-sm text-slate-800">Dúvidas sobre Medidas Protetivas?</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">Converse em sigilo com a Aura, assistente de proteção.</p>
+                </div>
+              </div>
+              <button
+                onClick={() => openAiWithTopic()}
+                className="bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200 font-medium py-2 px-3.5 rounded-2xl text-xs whitespace-nowrap transition"
+              >
+                Falar com IA
+              </button>
+            </div>
+
+            {/* Guides & Laws */}
+            <RightsAndGuides onOpenAiAssistant={openAiWithTopic} />
+
+            {/* Quick stealth exit */}
+            <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs text-slate-600">
+                <Lock className="w-4 h-4 text-slate-400" />
+                <span>Privacidade & Histórico Seguro</span>
+              </div>
+              <button
+                onClick={clearSessionData}
+                className="text-xs text-rose-600 hover:text-rose-700 font-medium flex items-center gap-1.5 transition underline underline-offset-2"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Sair Disfarçado
+              </button>
             </div>
           </div>
-          <button
-            onClick={() => openAiWithTopic()}
-            className="w-full sm:w-auto bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold py-2.5 px-5 rounded-2xl text-xs whitespace-nowrap transition shadow-lg"
-          >
-            Falar com a IA Aura
-          </button>
-        </div>
+        )}
       </main>
 
-      {/* Footer & Quick Clear */}
-      <footer className="bg-[#25162a] border-t border-white/5 py-4 px-6 text-pink-200/50 text-xs text-center mt-8">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-pink-200/80 font-medium">
-            <Shield className="w-4 h-4 text-pink-400" />
-            <span>Rede de Proteção Nova Serrana & Apoio à Mulher (180 / 190)</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={clearSessionData}
-              className="text-pink-200/60 hover:text-white underline flex items-center gap-1.5 transition"
-              title="Disfarça imediatamente como uma calculadora"
+      {/* BOTTOM NAVIGATION BAR WITH SOS IN THE CENTER */}
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 py-1.5 px-2.5 shadow-lg">
+        <div className="max-w-md sm:max-w-xl mx-auto flex items-center justify-between">
+          {/* 1. Home */}
+          <button
+            onClick={() => setActiveTab('HOME')}
+            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+              activeTab === 'HOME'
+                ? 'text-[#701a75] font-bold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-center px-3 py-1 rounded-full transition ${
+                activeTab === 'HOME' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
+              }`}
             >
-              <Trash2 className="w-3.5 h-3.5" /> Sair Discretamente
+              <Home className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Home</span>
+          </button>
+
+          {/* 2. Circles */}
+          <button
+            onClick={() => setActiveTab('CIRCLES')}
+            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+              activeTab === 'CIRCLES'
+                ? 'text-[#701a75] font-bold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-center px-3 py-1 rounded-full transition ${
+                activeTab === 'CIRCLES' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
+              }`}
+            >
+              <Users className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Circles</span>
+          </button>
+
+          {/* 3. SOS (CENTER EMERGENCY BUTTON - NO MEIO) */}
+          <div className="flex-1 flex flex-col items-center justify-center -mt-5 relative z-10">
+            <button
+              onClick={() => setActiveTab('SOS')}
+              className={`relative group flex flex-col items-center focus:outline-hidden transition active:scale-95`}
+              title="Botão de Pânico SOS"
+            >
+              {/* Pulsing ring around center button */}
+              <span className="animate-ping absolute inline-flex h-13 w-13 rounded-full bg-rose-400 opacity-30"></span>
+
+              {/* Elevated Round SOS Button */}
+              <div
+                className={`relative w-13 h-13 rounded-full flex items-center justify-center shadow-lg transition-transform duration-200 ${
+                  activeTab === 'SOS'
+                    ? 'bg-gradient-to-tr from-rose-600 to-[#be185d] ring-4 ring-rose-200 scale-105 shadow-rose-900/30 text-white'
+                    : 'bg-gradient-to-tr from-[#9f1239] via-[#be123c] to-[#e11d48] hover:scale-105 ring-4 ring-rose-100/90 shadow-rose-900/25 text-white'
+                }`}
+              >
+                <Asterisk className="w-7 h-7 text-white stroke-[2.5] animate-pulse" />
+              </div>
+              <span className="text-[11px] font-black text-rose-600 tracking-wider mt-0.5">
+                SOS
+              </span>
             </button>
           </div>
-        </div>
-      </footer>
 
-      {/* Contacts Modal overlay if triggered */}
+          {/* 4. Lista de Contatos de Emergência */}
+          <button
+            onClick={() => setActiveTab('SAFEMAP')}
+            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+              activeTab === 'SAFEMAP'
+                ? 'text-[#701a75] font-bold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+            title="Lista de Contatos de Emergência"
+          >
+            <div
+              className={`flex items-center justify-center px-3 py-1 rounded-full transition ${
+                activeTab === 'SAFEMAP' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
+              }`}
+            >
+              <PhoneCall className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] mt-0.5 tracking-tight font-medium truncate max-w-full">
+              Emergência
+            </span>
+          </button>
+
+          {/* 5. Settings */}
+          <button
+            onClick={() => setActiveTab('SETTINGS')}
+            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+              activeTab === 'SETTINGS'
+                ? 'text-[#701a75] font-bold'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <div
+              className={`flex items-center justify-center px-3 py-1 rounded-full transition ${
+                activeTab === 'SETTINGS' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
+              }`}
+            >
+              <Settings className="w-5 h-5" />
+            </div>
+            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Ajustes</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Contacts Modal overlay */}
       {showContactsModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-lg">
             <ContactsManager
               contacts={contacts}
@@ -274,7 +432,7 @@ export default function App() {
         initialTopic={aiInitialTopic}
       />
 
-      {/* App Customizer Modal (Name & Icon customization) */}
+      {/* App Customizer Modal */}
       <AppCustomizerModal
         isOpen={showCustomizerModal}
         onClose={() => setShowCustomizerModal(false)}
@@ -284,4 +442,3 @@ export default function App() {
     </div>
   );
 }
-

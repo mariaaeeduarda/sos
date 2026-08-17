@@ -72,7 +72,7 @@ REGRAS RÍGIDAS DE SEGURANÇA:
   }
 });
 
-// Reverse geocoding helper (open-street-map nominatim proxy)
+// Reverse geocoding helper (open-street-map nominatim proxy with structured fields)
 app.get("/api/geocode", async (req, res) => {
   try {
     const { lat, lng } = req.query;
@@ -83,17 +83,55 @@ app.get("/api/geocode", async (req, res) => {
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
       {
         headers: {
-          "User-Agent": "RedeProtecaoMulherApp/1.0",
+          "User-Agent": "SosMulherApp/2.0 (contato@sosmulher.app)",
         },
       }
     );
     if (!response.ok) {
-      return res.json({ display_name: `Lat: ${lat}, Lng: ${lng}` });
+      return res.json({
+        display_name: `Coordenadas: ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)}`,
+        short_name: `Lat: ${Number(lat).toFixed(4)}, Lng: ${Number(lng).toFixed(4)}`,
+        lat: Number(lat),
+        lng: Number(lng),
+      });
     }
     const data = await response.json();
-    res.json({ display_name: data.display_name, address: data.address });
+    const addr = data.address || {};
+    const road = addr.road || addr.pedestrian || addr.street || addr.footway || "";
+    const number = addr.house_number ? `, ${addr.house_number}` : "";
+    const neighborhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || "";
+    const city = addr.city || addr.town || addr.municipality || addr.village || addr.county || "Brasil";
+    const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : "");
+
+    let short_name = "";
+    if (road && neighborhood) {
+      short_name = `${road}${number} - ${neighborhood}`;
+    } else if (road) {
+      short_name = `${road}${number}, ${city}`;
+    } else if (neighborhood) {
+      short_name = `${neighborhood}, ${city} - ${state}`;
+    } else {
+      short_name = `${city} - ${state}`;
+    }
+
+    res.json({
+      display_name: data.display_name || short_name,
+      short_name,
+      road: `${road}${number}`.trim(),
+      neighborhood,
+      city,
+      state,
+      address: addr,
+      lat: Number(lat),
+      lng: Number(lng),
+    });
   } catch (err) {
-    res.json({ display_name: `Coordenadas: ${req.query.lat}, ${req.query.lng}` });
+    res.json({
+      display_name: `GPS: ${req.query.lat}, ${req.query.lng}`,
+      short_name: `GPS: ${Number(req.query.lat).toFixed(4)}, ${Number(req.query.lng).toFixed(4)}`,
+      lat: Number(req.query.lat),
+      lng: Number(req.query.lng),
+    });
   }
 });
 
