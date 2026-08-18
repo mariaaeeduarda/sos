@@ -63,56 +63,7 @@ export default function App() {
     } catch {
       // fallback
     }
-    return [
-      {
-        id: 'contact-clara',
-        name: 'Clara Silva',
-        phone: '11988887777',
-        relationship: 'Mãe',
-        location: 'Jardins, São Paulo - SP',
-        batteryLevel: 88,
-        lastSeen: 'Agora',
-        statusColor: 'emerald',
-        avatarUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
-        isPrimary: true,
-      },
-      {
-        id: 'contact-julia',
-        name: 'Júlia Santos',
-        phone: '11977776666',
-        relationship: 'Amiga (Faculdade)',
-        location: 'Av. Paulista, São Paulo - SP',
-        batteryLevel: 64,
-        lastSeen: 'Há 3 min',
-        statusColor: 'blue',
-        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        isPrimary: false,
-      },
-      {
-        id: 'contact-lucas',
-        name: 'Lucas Silva',
-        phone: '11966665555',
-        relationship: 'Irmão',
-        location: 'Pinheiros, São Paulo - SP',
-        batteryLevel: 42,
-        lastSeen: 'Há 12 min',
-        statusColor: 'amber',
-        avatarUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
-        isPrimary: false,
-      },
-      {
-        id: 'contact-mariana',
-        name: 'Mariana Lima',
-        phone: '11955554444',
-        relationship: 'Prima & Colega de Apto',
-        location: 'Bela Vista, São Paulo - SP',
-        batteryLevel: 95,
-        lastSeen: 'Agora',
-        statusColor: 'amber',
-        avatarUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=150&auto=format&fit=crop&q=80',
-        isPrimary: false,
-      },
-    ];
+    return [];
   });
 
   // Active Tab state: starts directly on HOME (Serene Home Map)
@@ -321,7 +272,7 @@ export default function App() {
             >
               <Home className="w-5 h-5" />
             </div>
-            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Home</span>
+            <span className="text-[10px] mt-0.5 tracking-tight font-medium">Início</span>
           </button>
 
           {/* 2. Circles */}
@@ -340,7 +291,7 @@ export default function App() {
             >
               <Users className="w-5 h-5" />
             </div>
-            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Circles</span>
+            <span className="text-[10px] mt-0.5 tracking-tight font-medium">Círculos</span>
           </button>
 
           {/* 3. SOS (CENTER EMERGENCY BUTTON - NO MEIO) */}
@@ -386,7 +337,7 @@ export default function App() {
             >
               <PhoneCall className="w-5 h-5" />
             </div>
-            <span className="text-[11px] mt-0.5 tracking-tight font-medium truncate max-w-full">
+            <span className="text-[10px] mt-0.5 tracking-tight font-medium truncate max-w-full">
               Emergência
             </span>
           </button>
@@ -407,7 +358,7 @@ export default function App() {
             >
               <Settings className="w-5 h-5" />
             </div>
-            <span className="text-[11px] mt-0.5 tracking-tight font-medium">Ajustes</span>
+            <span className="text-[10px] mt-0.5 tracking-tight font-medium">Ajustes</span>
           </button>
         </div>
       </div>

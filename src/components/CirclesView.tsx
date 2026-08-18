@@ -307,16 +307,21 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
       {/* 4. LIST OF DETAILED CONTACT CARDS (MATCHING SCREENSHOTS) */}
       <div className="space-y-3">
         {filteredContacts.length === 0 ? (
-          <div className="bg-white rounded-3xl p-8 border border-dashed border-slate-200 text-center space-y-2">
-            <p className="text-sm font-semibold text-slate-700">Nenhum contato encontrado.</p>
-            <p className="text-xs text-slate-500">
-              Tente buscar por outro termo ou adicione novos membros à sua rede.
-            </p>
+          <div className="bg-white rounded-3xl p-8 border border-dashed border-slate-300 text-center space-y-3 shadow-xs">
+            <div className="w-12 h-12 rounded-full bg-pink-50 text-pink-500 mx-auto flex items-center justify-center">
+              <UserPlus className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-slate-800">Sua Rede de Confiança está vazia</p>
+              <p className="text-xs text-slate-500 mt-1 max-w-[250px] mx-auto">
+                Adicione amigos, familiares e pessoas de confiança para receberem seus alertas de emergência.
+              </p>
+            </div>
             <button
               onClick={() => setShowInviteModal(true)}
-              className="mt-2 bg-[#fce7f3] text-[#701a75] font-bold text-xs px-4 py-2 rounded-2xl hover:bg-pink-200 transition"
+              className="mt-3 bg-gradient-to-r from-[#701a75] to-[#db2777] text-white font-bold text-xs px-5 py-2.5 rounded-2xl shadow-md transition active:scale-95"
             >
-              + Adicionar Contato
+              + Adicionar Contato de Confiança
             </button>
           </div>
         ) : (

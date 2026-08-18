@@ -1,4 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
 import {
   Shield,
   MapPin,
@@ -107,6 +110,14 @@ const DEFAULT_SAFE_PLACES: SafePlace[] = [
   },
 ];
 
+function MapUpdater({ center, zoom }: { center: [number, number]; zoom: number }) {
+  const map = useMap();
+  useEffect(() => {
+    map.setView(center, zoom);
+  }, [center, zoom, map]);
+  return null;
+}
+
 export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
   contacts,
   onOpenContactsModal,
@@ -129,7 +140,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'CIRCLES' | 'SAFE_PLACES' | 'ALL'>('ALL');
-  const [, setZoomLevel] = useState<number>(14);
+  const [zoomLevel, setZoomLevel] = useState<number>(14);
   const [selectedSafePlace, setSelectedSafePlace] = useState<SafePlace | null>(null);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
   const [showCheckInDrawer, setShowCheckInDrawer] = useState(false);
@@ -269,7 +280,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
     'Localização GPS Ativa';
 
   return (
-    <div className="relative -mx-4 sm:-mx-6 -mt-4 min-h-[calc(100vh-70px)] bg-[#f8fafc] text-slate-900 flex flex-col overflow-hidden font-sans select-none animate-fadeIn">
+    <div className="relative min-h-[calc(100vh-70px)] bg-[#f8fafc] text-slate-900 flex flex-col overflow-hidden font-sans select-none animate-fadeIn">
       {/* Toast Notification Alert */}
       {toastMessage && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-white text-slate-800 text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-xl backdrop-blur-md flex items-center gap-2 border border-pink-200 animate-fadeIn">
@@ -354,153 +365,94 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
         </div>
       </div>
 
-      {/* 2. MAP WITH SOFT REFINED STREETS & LANDMARKS */}
-      <div className="relative flex-1 w-full bg-[#f1f5f9] overflow-hidden">
-        <svg className="absolute inset-0 w-full h-full object-cover pointer-events-none" viewBox="0 0 800 600" preserveAspectRatio="none">
-          <defs>
-            <linearGradient id="lightMapBg" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#f8fafc" />
-              <stop offset="50%" stopColor="#f1f5f9" />
-              <stop offset="100%" stopColor="#e2e8f0" />
-            </linearGradient>
-            <linearGradient id="arteryRoad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#fed7aa" />
-              <stop offset="100%" stopColor="#fdba74" />
-            </linearGradient>
-          </defs>
-
-          {/* Base Area */}
-          <rect width="100%" height="100%" fill="url(#lightMapBg)" />
-
-          {/* Water Landmark */}
-          <path
-            d="M 360,160 Q 390,140 430,170 T 450,220 Q 400,240 370,210 Z"
-            fill="#e0f2fe"
-            stroke="#bae6fd"
-            strokeWidth="1.5"
+      {/* 2. MAP WITH REAL LEAFLET GPS (No fake SVG) */}
+      <div className="relative flex-1 w-full bg-[#e2e8f0] overflow-hidden z-0">
+        <MapContainer
+          center={[gpsLocation?.lat || -23.55052, gpsLocation?.lng || -46.633308]}
+          zoom={zoomLevel}
+          zoomControl={false}
+          style={{ width: '100%', height: '100%', zIndex: 0 }}
+        >
+          <TileLayer
+            url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+            attribution="&copy; OpenStreetMap contributors &copy; CARTO"
           />
-          <text x="375" y="195" fill="#0284c7" fontSize="10" fontWeight="600" fontFamily="sans-serif">
-            Área de Preservação Urbana
-          </text>
+          <MapUpdater center={[gpsLocation?.lat || -23.55052, gpsLocation?.lng || -46.633308]} zoom={zoomLevel} />
 
-          {/* Secondary Street Grid */}
-          <g stroke="#cbd5e1" strokeWidth="1.8" opacity="0.8">
-            <line x1="0" y1="90" x2="800" y2="110" />
-            <line x1="0" y1="160" x2="800" y2="180" />
-            <line x1="0" y1="240" x2="800" y2="255" />
-            <line x1="0" y1="320" x2="800" y2="340" />
-            <line x1="0" y1="410" x2="800" y2="425" />
-            <line x1="0" y1="500" x2="800" y2="520" />
+          {/* User Marker */}
+          {gpsLocation && (
+            <Marker
+              position={[gpsLocation.lat, gpsLocation.lng]}
+              icon={
+                L.divIcon({
+                  html: `
+                    <div class="relative flex flex-col items-center justify-center">
+                      <span class="animate-ping absolute inline-flex h-16 w-16 rounded-full bg-pink-400 opacity-40"></span>
+                      <span class="absolute inline-flex h-12 w-12 rounded-full bg-pink-100 border border-pink-300"></span>
+                      <div class="relative w-11 h-11 rounded-full border-2 border-pink-500 bg-white overflow-hidden shadow-lg ring-4 ring-pink-100">
+                        <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80" class="w-full h-full object-cover" />
+                      </div>
+                      <span class="absolute top-8 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"></span>
+                      <div class="bg-white/95 backdrop-blur-md border border-pink-200 px-3 py-1 rounded-full shadow-md mt-2 flex items-center gap-1.5 text-[11px] font-bold text-slate-800">
+                         <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                         <span class="truncate max-w-[150px] overflow-hidden text-ellipsis whitespace-nowrap">${gpsLocation.shortAddress || 'Localização Atual'}</span>
+                      </div>
+                    </div>
+                  `,
+                  className: '',
+                  iconSize: [200, 100],
+                  iconAnchor: [100, 32],
+                })
+              }
+            />
+          )}
 
-            <line x1="90" y1="0" x2="120" y2="600" />
-            <line x1="180" y1="0" x2="220" y2="600" />
-            <line x1="280" y1="0" x2="310" y2="600" />
-            <line x1="390" y1="0" x2="420" y2="600" />
-            <line x1="490" y1="0" x2="520" y2="600" />
-            <line x1="600" y1="0" x2="630" y2="600" />
-            <line x1="710" y1="0" x2="740" y2="600" />
-
-            <line x1="50" y1="180" x2="240" y2="380" strokeWidth="2.5" stroke="#94a3b8" />
-            <line x1="250" y1="80" x2="450" y2="400" strokeWidth="2.5" stroke="#94a3b8" />
-            <line x1="480" y1="120" x2="700" y2="460" strokeWidth="2.5" stroke="#94a3b8" />
-            <line x1="100" y1="450" x2="320" y2="580" strokeWidth="2.5" stroke="#94a3b8" />
-          </g>
-
-          {/* Primary Arteries */}
-          <path
-            d="M 50,60 Q 180,240 310,480"
-            fill="none"
-            stroke="url(#arteryRoad)"
-            strokeWidth="9"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 50,60 Q 180,240 310,480"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M 280,30 Q 360,200 480,570"
-            fill="none"
-            stroke="url(#arteryRoad)"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 280,30 Q 360,200 480,570"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M 40,520 Q 200,440 400,420 T 780,240"
-            fill="none"
-            stroke="url(#arteryRoad)"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          <path
-            d="M 40,520 Q 200,440 400,420 T 780,240"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-
-          <path
-            d="M 640,100 L 590,300 L 540,580"
-            fill="none"
-            stroke="url(#arteryRoad)"
-            strokeWidth="10"
-          />
-          <path
-            d="M 640,100 L 590,300 L 540,580"
-            fill="none"
-            stroke="#ffffff"
-            strokeWidth="4"
-          />
-
-          {/* Street Labels */}
-          <text
-            x="135"
-            y="215"
-            transform="rotate(48 135,215)"
-            fill="#64748b"
-            fontSize="11"
-            fontWeight="bold"
-            letterSpacing="0.5"
-          >
-            Avenida Principal
-          </text>
-
-          <text
-            x="330"
-            y="170"
-            transform="rotate(62 330,170)"
-            fill="#64748b"
-            fontSize="11"
-            fontWeight="bold"
-            letterSpacing="0.5"
-          >
-            Corredor Central
-          </text>
-
-          <text
-            x="85"
-            y="515"
-            transform="rotate(-18 85,515)"
-            fill="#64748b"
-            fontSize="10.5"
-            fontWeight="bold"
-          >
-            Via de Acesso Seguro
-          </text>
-        </svg>
+          {/* Safe Places Markers */}
+          {activeFilter !== 'CIRCLES' && DEFAULT_SAFE_PLACES.map((place) => (
+            <Marker
+              key={place.id}
+              position={[place.lat, place.lng]}
+              eventHandlers={{
+                click: () => setSelectedSafePlace(place),
+              }}
+              icon={
+                place.category === 'DEAM'
+                  ? L.divIcon({
+                      html: `
+                        <div class="relative flex flex-col items-center justify-center group">
+                          <div class="w-12 h-12 rounded-full border-2 border-pink-400 bg-white/95 backdrop-blur-xs flex items-center justify-center shadow-md">
+                            <div class="w-8 h-8 rounded-full bg-[#701a75] border border-pink-200 flex items-center justify-center text-white">
+                              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-white fill-white/30"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path></svg>
+                            </div>
+                          </div>
+                          <div class="text-center mt-1 w-32">
+                            <span class="text-[12px] font-black text-slate-900 tracking-wider block drop-shadow-xs">DEAM</span>
+                          </div>
+                        </div>
+                      `,
+                      className: '',
+                      iconSize: [128, 64],
+                      iconAnchor: [64, 24],
+                    })
+                  : L.divIcon({
+                      html: `
+                        <div class="relative flex flex-col items-center group">
+                          <div class="w-8 h-8 rounded-full bg-white border-2 border-[#701a75] text-[#701a75] flex items-center justify-center shadow-md">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 15 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                          </div>
+                          <span class="bg-white/95 border border-slate-200 px-2 py-0.5 rounded-md text-[9px] font-bold text-slate-800 mt-1 shadow-xs whitespace-nowrap">
+                            ${place.name.split('-')[0].trim()}
+                          </span>
+                        </div>
+                      `,
+                      className: '',
+                      iconSize: [100, 48],
+                      iconAnchor: [50, 16],
+                    })
+              }
+            />
+          ))}
+        </MapContainer>
 
         {/* FLOATING TOP SEARCH BAR & GPS LOCATE BUTTON */}
         <div className="absolute top-4 left-4 right-4 z-20 space-y-2.5 max-w-xl mx-auto">
@@ -550,7 +502,9 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
             <button
               onClick={() => {
                 setActiveFilter(activeFilter === 'CIRCLES' ? 'ALL' : 'CIRCLES');
-                onOpenContactsModal();
+                if (contacts.length === 0) {
+                  showToast('Adicione contatos na aba Círculos para vê-los no mapa.');
+                }
               }}
               className={`px-4 py-2 rounded-full border font-semibold flex items-center gap-1.5 shrink-0 transition shadow-xs ${
                 activeFilter === 'CIRCLES'
@@ -606,90 +560,6 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
           >
             <Minus className="w-4 h-4" />
           </button>
-        </div>
-
-        {/* MAP CENTER MARKER: REAL USER LOCATION WITH ACCURACY DISPLAY */}
-        <div
-          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center pointer-events-auto cursor-pointer group"
-          onClick={() => setShowLocationDetails(true)}
-        >
-          {/* Glowing Aura Ring */}
-          <div className="relative flex items-center justify-center">
-            <span className="animate-ping absolute inline-flex h-16 w-16 rounded-full bg-pink-400 opacity-40"></span>
-            <span className="absolute inline-flex h-12 w-12 rounded-full bg-pink-100 border border-pink-300"></span>
-
-            {/* User Photo Avatar */}
-            <div className="relative w-11 h-11 rounded-full border-2 border-pink-500 bg-white overflow-hidden shadow-lg ring-4 ring-pink-100">
-              <img
-                src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80"
-                alt="Você"
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            {/* Online Active Indicator */}
-            <span className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-xs"></span>
-          </div>
-
-          {/* Real Dynamic Address Label Floating on Map */}
-          <div className="bg-white/95 backdrop-blur-md border border-pink-200 px-3 py-1 rounded-full shadow-md mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-slate-800 group-hover:border-pink-400 group-hover:shadow-lg transition max-w-[260px]">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-            <span className="truncate">{displayLocationShort}</span>
-            {gpsLocation?.accuracy && (
-              <span className="text-[9px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded-md border border-emerald-200 shrink-0">
-                ±{gpsLocation.accuracy}m
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* SAFE LOCATIONS MARKERS ON MAP */}
-        <div className="absolute inset-0 pointer-events-none z-10">
-          {/* 1. Delegacia de Defesa da Mulher Landmark */}
-          <div
-            style={{ left: '48%', top: '74%' }}
-            onClick={(e) => {
-              e.stopPropagation();
-              setSelectedSafePlace(DEFAULT_SAFE_PLACES[0]);
-            }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer flex flex-col items-center group"
-          >
-            <div className="relative flex items-center justify-center">
-              <div className="w-12 h-12 rounded-full border-2 border-pink-400 bg-white/95 backdrop-blur-xs flex items-center justify-center shadow-md group-hover:scale-110 transition">
-                <div className="w-8 h-8 rounded-full bg-[#701a75] border border-pink-200 flex items-center justify-center text-white">
-                  <Shield className="w-4 h-4 text-white fill-white/30" />
-                </div>
-              </div>
-            </div>
-            <div className="text-center mt-1">
-              <span className="text-[12px] font-black text-slate-900 tracking-wider block drop-shadow-xs">
-                DEAM CENTRO
-              </span>
-              <span className="text-[11px] font-bold text-[#701a75]">
-                Delegacia da Mulher
-              </span>
-            </div>
-          </div>
-
-          {/* 2. Other Safe Place Markers */}
-          {DEFAULT_SAFE_PLACES.slice(1).map((place) => (
-            <div
-              key={place.id}
-              style={{ left: `${place.offset.x}%`, top: `${place.offset.y}%` }}
-              onClick={(e) => {
-                e.stopPropagation();
-                setSelectedSafePlace(place);
-              }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer flex flex-col items-center group"
-            >
-              <div className="w-8 h-8 rounded-full bg-white border-2 border-[#701a75] text-[#701a75] flex items-center justify-center shadow-md group-hover:scale-110 transition">
-                <MapPin className="w-4 h-4 text-[#701a75]" />
-              </div>
-              <span className="bg-white/95 border border-slate-200 px-2 py-0.5 rounded-md text-[9px] font-bold text-slate-800 mt-1 shadow-xs whitespace-nowrap">
-                {place.name.split('-')[0].trim()}
-              </span>
-            </div>
-          ))}
         </div>
 
         {/* BOTTOM FLOATING QUICK-ACTION / CHECK-IN BAR */}
