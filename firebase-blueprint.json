@@ -1,0 +1,62 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile with verified WhatsApp phone number",
+      "type": "object",
+      "properties": {
+        "phoneNumber": {
+          "type": "string",
+          "description": "User's registered phone number"
+        },
+        "name": {
+          "type": "string",
+          "description": "User display name"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp in ISO format"
+        },
+        "isVerified": {
+          "type": "boolean",
+          "description": "Whether phone was verified with OTP"
+        }
+      },
+      "required": ["phoneNumber", "createdAt", "isVerified"]
+    },
+    "EmergencyContact": {
+      "title": "EmergencyContact",
+      "description": "Trusted contact in user's circle",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Contact full name"
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number"
+        },
+        "relationship": {
+          "type": "string",
+          "description": "Relationship to user"
+        },
+        "isPrimary": {
+          "type": "boolean",
+          "description": "Whether contact is primary recipient of SOS"
+        }
+      },
+      "required": ["name", "phone"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Stores user registration and verification details"
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": "EmergencyContact",
+      "description": "Stores user trusted circle contacts"
+    }
+  }
+}

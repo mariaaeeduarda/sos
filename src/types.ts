@@ -84,3 +84,9 @@ export interface SafetyJourney {
   batteryLevel?: number;
   sharedWithContacts: string[];
 }
+
+declare global {
+  interface Window {
+    recaptchaVerifier: any;
+  }
+}

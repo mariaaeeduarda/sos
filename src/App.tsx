@@ -10,8 +10,11 @@ import { RightsAndGuides } from './components/RightsAndGuides';
 import { ContactsManager } from './components/ContactsManager';
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { AppCustomizerModal } from './components/AppCustomizerModal';
+import { LoginScreen } from './components/LoginScreen';
 import { useDeviceBattery } from './hooks/useDeviceBattery';
 import { EmergencyContact, DisguiseMode, AppCustomization } from './types';
+import { auth } from './lib/firebase';
+import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   Home,
   Users,
@@ -34,6 +37,25 @@ const LOCAL_STORAGE_CUSTOMIZATION_KEY = 'sos_mulher_custom_app_config';
 export type MainTabType = 'HOME' | 'CIRCLES' | 'SAFEMAP' | 'SOS' | 'SETTINGS';
 
 export default function App() {
+  const [user, setUser] = useState<User | null>(null);
+  const [userSession, setUserSession] = useState<any>(() => {
+    try {
+      const saved = localStorage.getItem('sos_user_session');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
   // Saved App Customization (Name & Icon)
   const [appCustomization, setAppCustomization] = useState<AppCustomization>(() => {
     try {
@@ -113,6 +135,32 @@ export default function App() {
     setDisguiseMode('CALCULATOR');
   };
 
+  const handleLogout = () => {
+    try {
+      auth.signOut();
+    } catch {}
+    localStorage.removeItem('sos_user_session');
+    setUserSession(null);
+    setUser(null);
+  };
+
+  if (authLoading && !userSession) {
+    return (
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#f8fafc]">
+        <div className="w-8 h-8 border-4 border-pink-200 border-t-[#701a75] rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (!userSession) {
+    return (
+      <LoginScreen
+        onLoginSuccess={(session) => setUserSession(session)}
+        customization={appCustomization}
+      />
+    );
+  }
+
   // Render Cover / Disguise App if active
   if (disguiseMode !== 'NONE') {
     return (
@@ -124,7 +172,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f6fb] text-slate-800 font-sans flex flex-col justify-between selection:bg-pink-200 selection:text-pink-950">
+    <div className="h-[100dvh] bg-[#f4f6fb] text-slate-800 font-sans flex flex-col selection:bg-pink-200 selection:text-pink-950 overflow-hidden">
       {/* Top Navbar only shown on tabs without integrated header */}
       {activeTab !== 'HOME' && activeTab !== 'CIRCLES' && (
         <Navbar
@@ -142,12 +190,12 @@ export default function App() {
       )}
 
       {/* Main Container */}
-      <main className={`w-full flex-1 ${
+      <main className={`w-full flex-1 overflow-y-auto ${
         activeTab === 'HOME'
-          ? 'p-0 pb-20'
+          ? 'p-0 pb-[70px] flex flex-col'
           : activeTab === 'CIRCLES'
-          ? 'max-w-md sm:max-w-xl mx-auto px-4 sm:px-6 pt-4 pb-28'
-          : 'max-w-md sm:max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-28 space-y-4'
+          ? 'max-w-md sm:max-w-xl mx-auto px-4 sm:px-6 pt-4 pb-[85px]'
+          : 'max-w-md sm:max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-[85px] space-y-4'
       }`}>
         {/* TAB 0: HOME / INÍCIO */}
         {activeTab === 'HOME' && (
@@ -198,6 +246,32 @@ export default function App() {
         {/* TAB 4: SETTINGS (CONFIGURAÇÕES, GUIAS, IA E DISFARCE) */}
         {activeTab === 'SETTINGS' && (
           <div className="space-y-4">
+            {/* User Account / WhatsApp Number Tile */}
+            {userSession && (
+              <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center font-bold">
+                      <Shield className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-1.5">
+                        <h3 className="font-semibold text-sm text-slate-800">{userSession.name || 'Usuária Protegida'}</h3>
+                        <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">Verificada</span>
+                      </div>
+                      <p className="text-xs text-slate-500 font-mono mt-0.5">WhatsApp: {userSession.formattedPhone || userSession.phone}</p>
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleLogout}
+                    className="text-xs text-slate-500 hover:text-rose-600 font-semibold px-3 py-1.5 rounded-xl border border-slate-200 hover:border-rose-200 transition"
+                  >
+                    Trocar Conta
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Quick App Customization Tile */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
@@ -254,7 +328,7 @@ export default function App() {
       </main>
 
       {/* BOTTOM NAVIGATION BAR WITH SOS IN THE CENTER */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 py-1.5 px-2.5 shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] px-2.5 shadow-lg">
         <div className="max-w-md sm:max-w-xl mx-auto flex items-center justify-between">
           {/* 1. Home */}
           <button

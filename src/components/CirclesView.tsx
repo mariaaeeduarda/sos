@@ -132,7 +132,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
       name: newName.trim(),
       phone: newPhone.trim(),
       relationship: newRelationship.trim(),
-      location: newLocation.trim() || 'São Paulo - SP',
+      location: 'Localização em Tempo Real Autorizada',
       batteryLevel: Math.floor(Math.random() * 40) + 60,
       lastSeen: 'Agora',
       statusColor: 'emerald',
@@ -145,7 +145,6 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
     setNewName('');
     setNewPhone('');
     setNewRelationship('Amiga Próxima');
-    setNewLocation('São Paulo - SP');
     setErrorMsg('');
     setShowInviteModal(false);
     showToast(`${newContact.name} foi adicionada à sua Rede de Confiança!`);
@@ -394,8 +393,8 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                   </div>
                 </div>
 
-                {/* 3-Column Action Buttons: [Ver no Mapa] [Ligar] [WhatsApp] */}
-                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
+                {/* Action Buttons: [Ver no Mapa] [Ligar] [WhatsApp] [Excluir] */}
+                <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 pt-1 border-t border-slate-100">
                   {/* 1. Ver no Mapa */}
                   <button
                     onClick={() => {
@@ -405,28 +404,37 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                         setSelectedContactMap(contact);
                       }
                     }}
-                    className="bg-slate-50 hover:bg-pink-50 border border-slate-200/90 hover:border-pink-200 text-slate-700 hover:text-[#701a75] py-2 px-2 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-2xs"
+                    className="bg-slate-50 hover:bg-pink-50 border border-slate-200/90 hover:border-pink-200 text-slate-700 hover:text-[#701a75] py-2 px-1 sm:px-2 rounded-2xl text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-2xs"
                   >
                     <MapPin className="w-3.5 h-3.5 text-[#db2777]" />
-                    <span className="truncate">Ver no Mapa</span>
+                    <span className="truncate">Mapa</span>
                   </button>
 
                   {/* 2. Ligar */}
                   <button
                     onClick={() => makeDirectPhoneCall(contact.phone, contact.name)}
-                    className="bg-slate-50 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-slate-700 hover:text-emerald-700 py-2 px-2 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-2xs"
+                    className="bg-slate-50 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 text-slate-700 hover:text-emerald-700 py-2 px-1 sm:px-2 rounded-2xl text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-2xs"
                   >
                     <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Ligar</span>
+                    <span className="truncate">Ligar</span>
                   </button>
 
                   {/* 3. WhatsApp */}
                   <button
                     onClick={() => openWhatsAppChat(contact)}
-                    className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2 px-2 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-2xs"
+                    className="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 py-2 px-1 sm:px-2 rounded-2xl text-[10px] sm:text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-2xs"
                   >
                     <MessageSquare className="w-3.5 h-3.5 text-emerald-600 fill-emerald-100" />
-                    <span>WhatsApp</span>
+                    <span className="truncate">WhatsApp</span>
+                  </button>
+
+                  {/* 4. Remover */}
+                  <button
+                    onClick={() => handleDeleteContact(contact.id, contact.name)}
+                    className="bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 py-2 px-3 rounded-2xl text-xs font-bold flex items-center justify-center transition shadow-2xs"
+                    title="Remover Contato"
+                  >
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
@@ -551,17 +559,6 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                     <option value="Advogada / Defensoria">Advogada / Defensoria</option>
                   </select>
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Bairro / Localidade</label>
-                <input
-                  type="text"
-                  placeholder="Ex: Jardins, São Paulo - SP"
-                  value={newLocation}
-                  onChange={(e) => setNewLocation(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-pink-400"
-                />
               </div>
 
               <div className="pt-2 flex items-center gap-2">

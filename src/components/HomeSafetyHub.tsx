@@ -280,7 +280,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
     'Localização GPS Ativa';
 
   return (
-    <div className="relative min-h-[calc(100vh-70px)] bg-[#f8fafc] text-slate-900 flex flex-col overflow-hidden font-sans select-none animate-fadeIn">
+    <div className="relative flex-1 bg-[#f8fafc] text-slate-900 flex flex-col overflow-hidden font-sans select-none animate-fadeIn">
       {/* Toast Notification Alert */}
       {toastMessage && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-white text-slate-800 text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-xl backdrop-blur-md flex items-center gap-2 border border-pink-200 animate-fadeIn">
