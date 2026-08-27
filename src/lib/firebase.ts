@@ -5,7 +5,8 @@ import firebaseConfig from '../../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+// Use the specific databaseId if provided in the config, otherwise it defaults to '(default)'
+export const db = getFirestore(app, (firebaseConfig as any).firestoreDatabaseId);
 
 // Validate connection to Firestore as per Firebase skill guidelines
 async function testConnection() {
