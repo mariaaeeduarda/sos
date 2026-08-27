@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { EyeOff, Phone, ChevronDown, Palette } from 'lucide-react';
+import { EyeOff, Phone, ChevronDown, Palette, Shield } from 'lucide-react';
 import { DisguiseMode, AppCustomization } from '../types';
 import { ICON_MAP } from './AppCustomizerModal';
 
@@ -8,6 +8,8 @@ interface NavbarProps {
   onOpenContactsModal: () => void;
   onQuickPanic: () => void;
   onOpenCustomizer: () => void;
+  onOpenAdmin?: () => void;
+  userRole?: string;
   disguiseMode: DisguiseMode;
   customization: AppCustomization;
 }
@@ -15,6 +17,8 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   onActivateDisguise,
   onOpenCustomizer,
+  onOpenAdmin,
+  userRole,
   customization,
 }) => {
   const [showDisguiseMenu, setShowDisguiseMenu] = useState(false);
@@ -25,6 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   };
 
   const IconComponent = ICON_MAP[customization.icon] || ICON_MAP.shield;
+  const isAdminUser = userRole === 'superadmin' || userRole === 'admin';
 
   return (
     <header className="bg-white/90 backdrop-blur-md text-slate-800 border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
@@ -35,9 +40,16 @@ export const Navbar: React.FC<NavbarProps> = ({
             <IconComponent className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h1 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-tight truncate">
-              {customization.name}
-            </h1>
+            <div className="flex items-center gap-1.5">
+              <h1 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-tight truncate">
+                {customization.name}
+              </h1>
+              {isAdminUser && (
+                <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-1.5 py-0.2 rounded-md border border-purple-200 uppercase shrink-0">
+                  {userRole}
+                </span>
+              )}
+            </div>
             {customization.subtitle && (
               <p className="text-[11px] text-slate-500 hidden sm:block truncate">
                 {customization.subtitle}
@@ -48,6 +60,18 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Action Controls */}
         <div className="flex items-center gap-2 shrink-0">
+          {/* Admin Panel Button for Admins */}
+          {isAdminUser && onOpenAdmin && (
+            <button
+              onClick={onOpenAdmin}
+              className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-2xl text-xs flex items-center gap-1.5 transition shadow-xs"
+              title="Acessar Painel de Gestão e Usuários"
+            >
+              <Shield className="w-3.5 h-3.5 text-purple-400" />
+              <span className="hidden xs:inline">Admin</span>
+            </button>
+          )}
+
           {/* Customizer App Button */}
           <button
             onClick={onOpenCustomizer}

@@ -1,22 +1,48 @@
 import React, { useState } from 'react';
-import { Shield, Loader2, Mail, Lock, User, ArrowRight } from 'lucide-react';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
-import { db, auth } from '../lib/firebase';
+import {
+  Shield,
+  Loader2,
+  Mail,
+  Lock,
+  User,
+  ArrowRight,
+  Eye,
+  EyeOff,
+  KeyRound,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  ArrowLeft
+} from 'lucide-react';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInAnonymously
+} from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { syncUserProfile } from '../lib/userService';
+import { logAuditEvent } from '../lib/auditLogger';
+import { AppUser } from '../types';
 
 interface LoginScreenProps {
-  onLoginSuccess: (userData: { phone: string; name?: string; email?: string }) => void;
+  onLoginSuccess: (userProfile: AppUser) => void;
   customization: any;
 }
 
 export function LoginScreen({ onLoginSuccess, customization }: LoginScreenProps) {
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [resetSuccess, setResetSuccess] = useState('');
 
   const appTitle = customization?.name || 'SOS Mulher';
 
@@ -24,186 +50,446 @@ export function LoginScreen({ onLoginSuccess, customization }: LoginScreenProps)
     e.preventDefault();
     setLoading(true);
     setError('');
+    setResetSuccess('');
+
+    const trimmedEmail = email.trim();
+    const trimmedPassword = password;
+
+    if (!trimmedEmail) {
+      setError('Por favor, informe seu e-mail.');
+      setLoading(false);
+      return;
+    }
+
+    if (!trimmedPassword) {
+      setError('Por favor, informe sua senha.');
+      setLoading(false);
+      return;
+    }
 
     try {
-      let user;
+      let authUser;
       if (isRegistering) {
-        if (!name.trim()) throw new Error('Por favor, informe seu nome.');
-        const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        user = result.user;
+        if (!name.trim()) {
+          throw new Error('NAME_REQUIRED');
+        }
+        const result = await createUserWithEmailAndPassword(auth, trimmedEmail, trimmedPassword);
+        authUser = result.user;
       } else {
-        const result = await signInWithEmailAndPassword(auth, email.trim(), password);
-        user = result.user;
+        const result = await signInWithEmailAndPassword(auth, trimmedEmail, trimmedPassword);
+        authUser = result.user;
       }
 
-      // Usando o UID como identificador único para compatibilidade com o resto do app
-      const userRef = doc(db, 'users', user.uid);
-      const existingUser = await getDoc(userRef).catch(() => null);
+      const uid = authUser.uid;
 
-      const finalName = isRegistering ? name.trim() : (existingUser?.exists() ? existingUser.data()?.name : 'Usuária Protegida');
+      // Sync with Firestore profile and calculate role & permissions
+      const profile = await syncUserProfile(
+        uid,
+        authUser.email || trimmedEmail,
+        name.trim() || undefined,
+        phone.trim() || undefined
+      );
 
-      await setDoc(userRef, {
-        phoneNumber: user.uid,
-        formattedPhone: 'Conta de E-mail',
-        name: finalName,
-        email: user.email,
-        isVerified: true,
-        authProvider: 'email',
-        lastLoginAt: new Date().toISOString(),
-        createdAt: existingUser?.exists() ? existingUser.data()?.createdAt : new Date().toISOString(),
-      }, { merge: true }).catch((err) => console.warn('Firestore write warning:', err));
+      // Audit Log
+      await logAuditEvent({
+        actorId: profile.id,
+        actorName: profile.name,
+        actorEmail: profile.email,
+        action: isRegistering ? 'CREATE_USER' : 'LOGIN',
+        targetUserId: profile.id,
+        targetUserName: profile.name,
+        details: isRegistering
+          ? `Novo cadastro efetuado por e-mail (${profile.email}).`
+          : `Login com sucesso no aplicativo.`,
+        metadata: { role: profile.role, status: profile.status },
+      });
 
-      const session = {
-        phone: user.uid, // Usando UID como substituto para o número de telefone no estado global
-        formattedPhone: 'Conta de E-mail',
-        name: finalName,
-        email: user.email || undefined,
-        verifiedAt: new Date().toISOString(),
-      };
-
-      localStorage.setItem('sos_user_session', JSON.stringify(session));
-      onLoginSuccess(session);
+      localStorage.setItem('sos_user_session', JSON.stringify(profile));
+      onLoginSuccess(profile);
 
     } catch (err: any) {
       console.error('Auth error:', err);
-      if (err.message === 'Por favor, informe seu nome.') {
-        setError(err.message);
-      } else if (err.code === 'auth/email-already-in-use') {
-        setError('Este e-mail já está cadastrado. Por favor, insira sua senha para entrar.');
-        setIsRegistering(false); // Alterna automaticamente para a tela de login
-      } else if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
-        setError('E-mail ou senha incorretos.');
-      } else if (err.code === 'auth/weak-password') {
-        setError('A senha deve ter pelo menos 6 caracteres.');
+      const errorCode = err?.code || '';
+      const errorMessage = err?.message || '';
+
+      if (errorMessage === 'NAME_REQUIRED') {
+        setError('Por favor, informe seu nome completo para o cadastro.');
+      } else if (errorCode === 'auth/email-already-in-use') {
+        setError('Este e-mail já possui cadastro. Preencha sua senha na aba "Entrar".');
+        setIsRegistering(false);
+      } else if (errorCode === 'auth/invalid-credential' || errorCode === 'auth/wrong-password' || errorCode === 'auth/user-not-found') {
+        setError('E-mail ou senha incorretos. Verifique os dados ou use "Esqueci minha senha".');
+      } else if (errorCode === 'auth/weak-password') {
+        setError('A senha precisa ter no mínimo 6 caracteres.');
+      } else if (errorCode === 'auth/invalid-email') {
+        setError('O endereço de e-mail digitado é inválido.');
+      } else if (errorCode === 'auth/operation-not-allowed') {
+        setError('O provedor de e-mail precisa estar habilitado no Firebase Authentication.');
+      } else if (errorCode === 'auth/too-many-requests') {
+        setError('Muitas tentativas consecutivas. Aguarde alguns instantes ou redefina sua senha.');
+      } else if (errorCode === 'auth/network-request-failed') {
+        setError('Falha de conexão com a internet. Verifique sua rede e tente novamente.');
       } else {
-        setError('Ocorreu um erro. Verifique seus dados e tente novamente.');
+        setError('Não foi possível entrar. Verifique os dados digitados ou tente o acesso rápido.');
       }
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError('Informe seu e-mail para receber o link de redefinição de senha.');
+      return;
+    }
+
+    setLoading(true);
+    setError('');
+    setResetSuccess('');
+
+    try {
+      await sendPasswordResetEmail(auth, trimmedEmail);
+      setResetSuccess(`Enviamos um link de redefinição para ${trimmedEmail}. Verifique sua caixa de entrada e spam.`);
+    } catch (err: any) {
+      console.error('Password reset error:', err);
+      if (err?.code === 'auth/user-not-found') {
+        setError('Nenhum usuário cadastrado com este e-mail.');
+      } else if (err?.code === 'auth/invalid-email') {
+        setError('Formato de e-mail inválido.');
+      } else {
+        setError('Não foi possível enviar o e-mail de redefinição. Tente novamente mais tarde.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleQuickAnonymous = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await signInAnonymously(auth);
+      const uid = result.user.uid;
+      const anonymousProfile: AppUser = {
+        id: uid,
+        name: 'Acesso Rápido de Emergência',
+        email: `emergencia_${uid.slice(0, 6)}@sosmulher.app`,
+        phone: '',
+        phoneNumber: '',
+        formattedPhone: 'Acesso Anônimo',
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+        status: 'active',
+        role: 'user',
+        permissions: {
+          canViewUsers: false,
+          canCreateUsers: false,
+          canEditUsers: false,
+          canBlockUsers: false,
+          canDeleteUsers: false,
+          canManageRoles: false,
+          canManagePermissions: false,
+          canViewLogs: false,
+          canExportData: false,
+        },
+        isVerified: false,
+        authProvider: 'anonymous',
+      };
+
+      localStorage.setItem('sos_user_session', JSON.stringify(anonymousProfile));
+      onLoginSuccess(anonymousProfile);
+    } catch (err: any) {
+      console.error('Anonymous auth error:', err);
+      setError('Falha no acesso de emergência. Digite e-mail e senha normalmente.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
-    <div className="min-h-[100dvh] bg-[#f4f6fb] text-slate-800 flex flex-col justify-center items-center p-4 relative overflow-hidden selection:bg-pink-200">
-      {/* Main Login Card */}
-      <div className="w-full max-w-sm bg-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-200/80 text-center relative overflow-hidden">
-        {/* Subtle decorative glow */}
-        <div className="absolute -top-16 -right-16 w-32 h-32 bg-pink-100/70 rounded-full blur-3xl opacity-60 pointer-events-none" />
-        <div className="absolute -bottom-16 -left-16 w-32 h-32 bg-[#701a75]/10 rounded-full blur-3xl opacity-50 pointer-events-none" />
-
-        <div className="relative z-10">
-          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#701a75] to-[#db2777] text-white flex items-center justify-center font-bold text-xl shadow-lg shadow-pink-900/20 mx-auto mb-6">
-            <Shield className="w-8 h-8 fill-white/20" />
-          </div>
-
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight mb-2">
-            {appTitle}
-          </h1>
-
-          <p className="text-xs sm:text-sm text-slate-500 font-medium mb-6">
-            {isRegistering 
-              ? 'Crie sua conta segura para ativar a proteção em tempo real.'
-              : 'Acesse sua conta para ativar a proteção em tempo real.'}
-          </p>
-
-          <form onSubmit={handleAuth} className="space-y-4 text-left">
-            {isRegistering && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5 ml-1 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-[#db2777]" />
-                  <span>Seu Nome ou Apelido</span>
-                </label>
-                <input
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Ex: Maria"
-                  className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-900 font-medium placeholder-slate-400 focus:outline-hidden focus:border-pink-400 focus:ring-2 focus:ring-pink-100 transition"
-                  disabled={loading}
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 ml-1 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[#db2777]" />
-                <span>Seu E-mail</span>
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Ex: maria@email.com"
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-900 font-medium placeholder-slate-400 focus:outline-hidden focus:border-pink-400 focus:ring-2 focus:ring-pink-100 transition"
-                disabled={loading}
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 ml-1 flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5 text-[#db2777]" />
-                <span>Senha Segura</span>
-              </label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Mínimo 6 caracteres"
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-sm text-slate-900 font-medium placeholder-slate-400 focus:outline-hidden focus:border-pink-400 focus:ring-2 focus:ring-pink-100 transition"
-                disabled={loading}
-                required
-                minLength={6}
-              />
-            </div>
-
-            {error && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-2xl text-xs font-semibold">
-                {error}
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || !email || !password || (isRegistering && !name)}
-              className="w-full bg-gradient-to-r from-[#701a75] to-[#db2777] hover:opacity-95 text-white font-bold py-3.5 rounded-2xl flex items-center justify-center gap-2 shadow-md shadow-pink-900/15 transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none mt-2"
-            >
-              {loading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <>
-                  <span>{isRegistering ? 'Criar Conta Segura' : 'Entrar no Aplicativo'}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={() => {
-                setIsRegistering(!isRegistering);
-                setError('');
-              }}
-              disabled={loading}
-              className="text-xs text-slate-500 hover:text-slate-800 font-medium transition"
-            >
-              {isRegistering 
-                ? 'Já tem uma conta? Clique aqui para entrar.' 
-                : 'Ainda não tem conta? Clique aqui para criar.'}
-            </button>
+    <div className="min-h-[100dvh] bg-[#f8fafc] flex flex-col justify-center py-8 px-4 sm:px-6 lg:px-8 selection:bg-pink-200">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+        {/* Brand Shield Icon */}
+        <div className="flex justify-center mb-3">
+          <div className="w-16 h-16 rounded-3xl bg-gradient-to-tr from-[#701a75] to-[#db2777] flex items-center justify-center text-white shadow-xl shadow-pink-900/20 ring-4 ring-white">
+            <Shield className="w-8 h-8" />
           </div>
         </div>
+
+        <h2 className="text-center text-2xl font-black text-slate-900 tracking-tight">
+          {appTitle}
+        </h2>
+        <p className="mt-1 text-center text-xs text-slate-500 font-medium">
+          Sistema de Proteção, Alerta & Gestão
+        </p>
       </div>
 
-      <div className="mt-8 text-center max-w-xs space-y-1">
-        <p className="text-[11px] text-slate-500 font-medium flex items-center justify-center gap-1.5">
-          <Shield className="w-3 h-3 text-[#db2777]" />
-          <span>Acesso Seguro e Criptografado</span>
-        </p>
-        <p className="text-[10px] text-slate-400">
-          Seus dados e contatos estão protegidos com total sigilo.
+      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-white py-7 px-5 sm:px-8 shadow-xl shadow-slate-200/50 rounded-3xl border border-slate-200/80">
+          
+          {/* View: Forgot Password */}
+          {showForgotPassword ? (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 mb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForgotPassword(false);
+                    setError('');
+                    setResetSuccess('');
+                  }}
+                  className="p-1 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <h3 className="text-sm font-bold text-slate-800">Recuperação de Senha</h3>
+              </div>
+
+              <p className="text-xs text-slate-500 leading-relaxed">
+                Digite o e-mail cadastrado na sua conta para receber instruções de recuperação.
+              </p>
+
+              {resetSuccess ? (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-800 flex items-start gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="block font-bold">E-mail Enviado!</strong>
+                    <span>{resetSuccess}</span>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleResetPassword} className="space-y-4">
+                  {error && (
+                    <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-semibold text-rose-800 flex items-center gap-2">
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      E-mail Cadastrado
+                    </label>
+                    <div className="relative">
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="seuemail@exemplo.com"
+                        required
+                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 bg-[#701a75] hover:bg-[#58135c] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md shadow-pink-900/10 transition active:scale-98 disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <KeyRound className="w-4 h-4" />
+                        <span>Enviar Link de Redefinição</span>
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              <div className="pt-2 text-center">
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPassword(false)}
+                  className="text-xs text-[#701a75] font-bold hover:underline"
+                >
+                  Voltar para a tela de login
+                </button>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Tab Selector: Entrar vs Cadastrar */}
+              <div className="flex bg-slate-100 p-1 rounded-2xl mb-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRegistering(false);
+                    setError('');
+                  }}
+                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+                    !isRegistering
+                      ? 'bg-white text-[#701a75] shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Entrar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRegistering(true);
+                    setError('');
+                  }}
+                  className={`flex-1 py-2 text-xs font-bold rounded-xl transition ${
+                    isRegistering
+                      ? 'bg-white text-[#701a75] shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Cadastrar
+                </button>
+              </div>
+
+              {/* Login / Register Form */}
+              <form onSubmit={handleAuth} className="space-y-4">
+                {error && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs font-semibold text-rose-800 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{error}</span>
+                  </div>
+                )}
+
+                {/* Name field when registering */}
+                {isRegistering && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Nome Completo
+                    </label>
+                    <div className="relative">
+                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Como deseja ser chamada?"
+                        required={isRegistering}
+                        className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Phone field when registering */}
+                {isRegistering && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Telefone / WhatsApp (Opcional)
+                    </label>
+                    <input
+                      type="text"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="(11) 98765-4321"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition"
+                    />
+                  </div>
+                )}
+
+                {/* Email Field */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    E-mail
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="seuemail@exemplo.com"
+                      required
+                      autoComplete="email"
+                      className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition"
+                    />
+                  </div>
+                </div>
+
+                {/* Password Field with visibility toggle */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Senha
+                    </label>
+                    {!isRegistering && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowForgotPassword(true);
+                          setError('');
+                        }}
+                        className="text-[11px] text-[#701a75] font-bold hover:underline"
+                      >
+                        Esqueci minha senha
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      autoComplete={isRegistering ? 'new-password' : 'current-password'}
+                      className="w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-sm font-medium text-slate-900 focus:outline-hidden focus:border-pink-500 focus:ring-2 focus:ring-pink-100 transition"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Submit button */}
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-3 bg-gradient-to-r from-[#701a75] to-[#9d174d] hover:from-[#58135c] hover:to-[#831843] text-white font-bold rounded-2xl text-xs flex items-center justify-center gap-2 shadow-lg shadow-pink-900/15 transition active:scale-98 disabled:opacity-50"
+                >
+                  {loading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>{isRegistering ? 'Criar Conta Segura' : 'Acessar Aplicativo'}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* Emergency anonymous quick access */}
+              <div className="mt-6 pt-5 border-t border-slate-100 text-center">
+                <p className="text-[11px] text-slate-400 mb-2">
+                  Em situação de risco imediato?
+                </p>
+                <button
+                  type="button"
+                  onClick={handleQuickAnonymous}
+                  disabled={loading}
+                  className="w-full py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold rounded-2xl text-xs border border-slate-200/80 transition flex items-center justify-center gap-2"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-pink-600" />
+                  <span>Acesso Rápido de Emergência</span>
+                </button>
+              </div>
+            </>
+          )}
+
+        </div>
+
+        {/* Security & Privacy Notice */}
+        <p className="mt-4 text-center text-[11px] text-slate-400">
+          🔒 Dados criptografados & autenticação independente do SOS Mulher
         </p>
       </div>
     </div>
