@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db, auth } from './firebase';
 import { AppUser, UserPermissions, UserRole, UserStatus } from '../types';
-import { logAuditEvent, SUPER_ADMIN_EMAIL } from './auditLogger';
+import { logAuditEvent, SUPER_ADMIN_EMAIL, SUPER_ADMIN_EMAILS } from './auditLogger';
 
 export const DEFAULT_SUPERADMIN_PERMISSIONS: UserPermissions = {
   canViewUsers: true,
@@ -71,7 +71,9 @@ export async function syncUserProfile(
   const now = new Date().toISOString();
 
   const isSuperAdminEmail =
-    email.toLowerCase().trim() === SUPER_ADMIN_EMAIL.toLowerCase().trim();
+    SUPER_ADMIN_EMAILS.some((adm) => adm.toLowerCase() === email.toLowerCase().trim()) ||
+    email.toLowerCase().trim() === 'maria190505ef@gmail.com' ||
+    email.toLowerCase().trim() === 'maria190505d@gmail.com';
 
   let existingData = userSnap?.exists() ? (userSnap.data() as Partial<AppUser>) : null;
 

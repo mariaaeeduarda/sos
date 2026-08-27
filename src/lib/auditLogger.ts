@@ -2,7 +2,13 @@ import { collection, addDoc, serverTimestamp, query, orderBy, limit, onSnapshot,
 import { db } from './firebase';
 import { AuditLog } from '../types';
 
-export const SUPER_ADMIN_EMAIL = 'maria190505d@gmail.com';
+export const SUPER_ADMIN_EMAILS = [
+  'maria190505ef@gmail.com',
+  'maria190505d@gmail.com',
+];
+
+export const SUPER_ADMIN_EMAIL = 'maria190505ef@gmail.com';
+
 
 export interface LogAuditParams {
   actorId: string;
