@@ -181,8 +181,8 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   };
 
   const generateAlertMessage = () => {
-    const lat = gpsLocation?.lat || -23.5505;
-    const lng = gpsLocation?.lng || -46.6333;
+    const lat = gpsLocation?.lat || -19.8758;
+    const lng = gpsLocation?.lng || -44.9839;
     const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
     const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
     const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -203,8 +203,8 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
     setIsActivating(false);
     setCountdown(null);
 
-    const lat = gpsLocation?.lat || -23.5505;
-    const lng = gpsLocation?.lng || -46.6333;
+    const lat = gpsLocation?.lat || -19.8758;
+    const lng = gpsLocation?.lng || -44.9839;
     const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
 
     const newLog: PanicAlertLog = {

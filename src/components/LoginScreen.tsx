@@ -242,12 +242,19 @@ export function LoginScreen({ onLoginSuccess, customization }: LoginScreenProps)
     setLoading(true);
     setError('');
     try {
-      const result = await signInAnonymously(auth);
-      const uid = result.user.uid;
+      let uid = '';
+      try {
+        const result = await signInAnonymously(auth);
+        uid = result.user.uid;
+      } catch (authErr) {
+        console.warn('Firebase signInAnonymously skipped/fallback:', authErr);
+        uid = `anon_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
       const anonymousProfile: AppUser = {
         id: uid,
         name: 'Acesso Rápido de Emergência',
-        email: `emergencia_${uid.slice(0, 6)}@sosmulher.app`,
+        email: `emergencia_${uid.slice(-6)}@sosmulher.app`,
         phone: '',
         phoneNumber: '',
         formattedPhone: 'Acesso Anônimo',
@@ -270,11 +277,51 @@ export function LoginScreen({ onLoginSuccess, customization }: LoginScreenProps)
         authProvider: 'anonymous',
       };
 
+      try {
+        await syncUserProfile(
+          uid,
+          anonymousProfile.email,
+          anonymousProfile.name,
+          undefined,
+          { authProvider: 'anonymous' }
+        );
+      } catch (syncErr) {
+        console.warn('Anonymous profile sync skipped:', syncErr);
+      }
+
       localStorage.setItem('sos_user_session', JSON.stringify(anonymousProfile));
       onLoginSuccess(anonymousProfile);
     } catch (err: any) {
-      console.error('Anonymous auth error:', err);
-      setError('Falha no acesso de emergência. Digite e-mail e senha normalmente.');
+      console.error('Emergency access unexpected error:', err);
+      // Failsafe emergency login - ensure access is never blocked
+      const fallbackUid = `emerg_${Date.now()}`;
+      const emergencyProfile: AppUser = {
+        id: fallbackUid,
+        name: 'Acesso Rápido de Emergência',
+        email: `emergencia_${fallbackUid.slice(-6)}@sosmulher.app`,
+        phone: '',
+        phoneNumber: '',
+        formattedPhone: 'Acesso Anônimo',
+        createdAt: new Date().toISOString(),
+        lastLoginAt: new Date().toISOString(),
+        status: 'active',
+        role: 'user',
+        permissions: {
+          canViewUsers: false,
+          canCreateUsers: false,
+          canEditUsers: false,
+          canBlockUsers: false,
+          canDeleteUsers: false,
+          canManageRoles: false,
+          canManagePermissions: false,
+          canViewLogs: false,
+          canExportData: false,
+        },
+        isVerified: false,
+        authProvider: 'anonymous',
+      };
+      localStorage.setItem('sos_user_session', JSON.stringify(emergencyProfile));
+      onLoginSuccess(emergencyProfile);
     } finally {
       setLoading(false);
     }

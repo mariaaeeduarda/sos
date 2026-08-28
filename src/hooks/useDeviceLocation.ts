@@ -17,18 +17,19 @@ export interface LocationData {
 const LOCAL_STORAGE_GPS_KEY = 'sos_saved_gps_location';
 const LOCAL_STORAGE_PERMISSION_KEY = 'sos_location_permission_granted';
 
-const DEFAULT_FALLBACK_LOCATION: LocationData = {
-  lat: -23.55052,
-  lng: -46.633308,
-  accuracy: 8,
-  address: 'Av. Paulista, Bela Vista, São Paulo - SP',
-  shortAddress: 'Av. Paulista - Bela Vista, SP',
-  road: 'Av. Paulista',
-  neighborhood: 'Bela Vista',
-  city: 'São Paulo',
-  state: 'SP',
-  lastUpdated: 'Recente',
-  isLive: true,
+// Initial placeholder while GPS satellite/wifi locks in
+const INITIAL_LOCATING_PLACEHOLDER: LocationData = {
+  lat: -19.8758, // Default Brazilian coordinate centroid (Nova Serrana / MG region)
+  lng: -44.9839,
+  accuracy: 15,
+  address: 'Detectando localização GPS em tempo real...',
+  shortAddress: 'Localizando...',
+  road: '',
+  neighborhood: '',
+  city: 'Buscando GPS...',
+  state: 'BR',
+  lastUpdated: 'Atualizando...',
+  isLive: false,
 };
 
 export function useDeviceLocation() {
@@ -37,14 +38,19 @@ export function useDeviceLocation() {
       const saved = localStorage.getItem(LOCAL_STORAGE_GPS_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number') {
+        // Discard any old hardcoded dummy São Paulo location
+        const isOldDummy =
+          Math.abs(parsed.lat - (-23.55052)) < 0.001 &&
+          Math.abs(parsed.lng - (-46.633308)) < 0.001;
+
+        if (parsed && typeof parsed.lat === 'number' && typeof parsed.lng === 'number' && !isOldDummy) {
           return parsed;
         }
       }
     } catch {
       // ignore
     }
-    return DEFAULT_FALLBACK_LOCATION;
+    return INITIAL_LOCATING_PLACEHOLDER;
   });
 
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -85,33 +91,44 @@ export function useDeviceLocation() {
         }
       }
     } catch {
-      // fallback to OSM Nominatim
+      // fallback to direct Nominatim request
     }
 
     try {
       const directRes = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+        {
+          headers: {
+            'Accept-Language': 'pt-BR,pt;q=0.9',
+          }
+        }
       );
       if (directRes.ok) {
         const directData = await directRes.json();
         const addr = directData.address || {};
-        const road = addr.road || addr.street || '';
+        const road = addr.road || addr.pedestrian || addr.street || addr.footway || addr.residential || addr.avenue || '';
         const number = addr.house_number ? `, ${addr.house_number}` : '';
-        const neighborhood = addr.neighbourhood || addr.suburb || addr.quarter || '';
-        const city = addr.city || addr.town || addr.municipality || 'São Paulo';
-        const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : 'SP');
+        const neighborhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || addr.residential || '';
+        const city = addr.city || addr.town || addr.municipality || addr.village || addr.hamlet || addr.county || addr.state_district || '';
+        const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : '');
 
         let short = '';
         if (road && neighborhood) {
           short = `${road}${number} - ${neighborhood}`;
-        } else if (road) {
+        } else if (road && city) {
           short = `${road}${number}, ${city}`;
+        } else if (road) {
+          short = `${road}${number}`;
+        } else if (neighborhood && city) {
+          short = `${neighborhood}, ${city} - ${state}`;
+        } else if (city) {
+          short = `${city}${state ? ` - ${state}` : ''}`;
         } else {
-          short = `${city} - ${state}`;
+          short = directData.display_name?.split(',')[0] || `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`;
         }
 
         return {
-          full: directData.display_name,
+          full: directData.display_name || short,
           short,
           road: `${road}${number}`.trim(),
           neighborhood,
@@ -124,7 +141,7 @@ export function useDeviceLocation() {
     }
 
     return {
-      full: `Coordenadas: ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+      full: `Coordenadas GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)}`,
       short: `GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
     };
   }, []);
@@ -135,6 +152,35 @@ export function useDeviceLocation() {
     try {
       localStorage.setItem(LOCAL_STORAGE_GPS_KEY, JSON.stringify(loc));
       localStorage.setItem(LOCAL_STORAGE_PERMISSION_KEY, 'true');
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  // Fast IP Location fallback as instant approximation
+  const tryFastIpLocation = useCallback(async () => {
+    try {
+      const res = await fetch('/api/ip-location');
+      if (res.ok) {
+        const ipData = await res.json();
+        if (ipData && ipData.lat && ipData.lng) {
+          setLocation((prev) => {
+            // Only use IP if we don't already have live GPS
+            if (prev.isLive) return prev;
+            return {
+              lat: Number(ipData.lat),
+              lng: Number(ipData.lng),
+              accuracy: 1000,
+              address: `${ipData.city || 'Sua Cidade'}${ipData.state ? ` - ${ipData.state}` : ''}`,
+              shortAddress: `${ipData.city || 'Sua Cidade'}, ${ipData.state || 'BR'}`,
+              city: ipData.city || '',
+              state: ipData.state || '',
+              lastUpdated: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+              isLive: true,
+            };
+          });
+        }
+      }
     } catch {
       // ignore
     }
@@ -160,7 +206,7 @@ export function useDeviceLocation() {
 
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        const accuracy = Math.round(pos.coords.accuracy || 6);
+        const accuracy = Math.round(pos.coords.accuracy || 8);
         const timeStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
         const addressInfo = await resolveAddress(lat, lng);
@@ -185,20 +231,22 @@ export function useDeviceLocation() {
         isFetchingRef.current = false;
         setIsLoading(false);
         if (err.code === err.PERMISSION_DENIED) {
-          setError('Permissão de GPS bloqueada nas configurações do navegador.');
+          setError('Permissão de GPS negada. Ative a localização nas configurações do navegador para obter o endereço exato.');
+          tryFastIpLocation();
         } else {
-          setError('Sinal de GPS fraco. Usando última localização salva com segurança.');
+          setError('Sinal de GPS em calibração. Tentando novamente...');
+          tryFastIpLocation();
         }
       },
       {
         enableHighAccuracy: true,
-        timeout: 12000,
-        maximumAge: isManualRefresh ? 0 : 60000, // Reuse cached position within 1 min to prevent repeating prompts
+        timeout: 15000,
+        maximumAge: isManualRefresh ? 0 : 5000,
       }
     );
-  }, [resolveAddress, updateLocationData]);
+  }, [resolveAddress, updateLocationData, tryFastIpLocation]);
 
-  // Request permission explicitly (called once by user or automatically if already approved)
+  // Request permission explicitly
   const grantPermissionAndLocate = useCallback(async () => {
     try {
       localStorage.setItem(LOCAL_STORAGE_PERMISSION_KEY, 'true');
@@ -209,70 +257,51 @@ export function useDeviceLocation() {
     await fetchLocation(true);
   }, [fetchLocation]);
 
-  // Check permission state silently and start single background watcher
+  // Check permission state silently, request real GPS immediately on mount, and start background watcher
   useEffect(() => {
     let isMounted = true;
 
-    // Check if permission was already granted in browser or in localStorage
-    if ('permissions' in navigator && navigator.permissions?.query) {
-      navigator.permissions
-        .query({ name: 'geolocation' as PermissionName })
-        .then((permissionStatus) => {
-          if (!isMounted) return;
+    // Immediately trigger location request on mount
+    fetchLocation(false);
 
-          if (permissionStatus.state === 'granted') {
-            setIsPermissionGranted(true);
-            try {
-              localStorage.setItem(LOCAL_STORAGE_PERMISSION_KEY, 'true');
-            } catch {}
-            fetchLocation(false);
-          } else if (permissionStatus.state === 'prompt') {
-            const alreadyAccepted = localStorage.getItem(LOCAL_STORAGE_PERMISSION_KEY) === 'true';
-            if (alreadyAccepted) {
-              fetchLocation(false);
-            }
-          }
-
-          permissionStatus.onchange = () => {
-            if (!isMounted) return;
-            if (permissionStatus.state === 'granted') {
-              setIsPermissionGranted(true);
-              try {
-                localStorage.setItem(LOCAL_STORAGE_PERMISSION_KEY, 'true');
-              } catch {}
-              fetchLocation(false);
-            }
-          };
-        })
-        .catch(() => {
-          // Fallback check
-          const alreadyAccepted = localStorage.getItem(LOCAL_STORAGE_PERMISSION_KEY) === 'true';
-          if (alreadyAccepted) {
-            fetchLocation(false);
-          }
-        });
-    } else {
-      const alreadyAccepted = localStorage.getItem(LOCAL_STORAGE_PERMISSION_KEY) === 'true';
-      if (alreadyAccepted) {
-        fetchLocation(false);
-      }
-    }
-
-    // Set up smooth watchPosition to follow movement without re-requesting permissions
+    // Set up smooth watchPosition to follow real-time movement
     if (navigator.geolocation && navigator.geolocation.watchPosition) {
       try {
         watchIdRef.current = navigator.geolocation.watchPosition(
-          (pos) => {
+          async (pos) => {
             if (!isMounted) return;
             const lat = pos.coords.latitude;
             const lng = pos.coords.longitude;
             const accuracy = Math.round(pos.coords.accuracy || 6);
             const timeStr = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+            setIsPermissionGranted(true);
+
             setLocation((prev) => {
-              if (prev && Math.abs(prev.lat - lat) < 0.00008 && Math.abs(prev.lng - lng) < 0.00008) {
-                return { ...prev, accuracy, lastUpdated: timeStr, isLive: true };
+              // If coordinate moved significantly, re-geocode
+              const hasMovedSignificantly =
+                Math.abs(prev.lat - lat) > 0.0003 || Math.abs(prev.lng - lng) > 0.0003;
+
+              if (hasMovedSignificantly) {
+                resolveAddress(lat, lng).then((addr) => {
+                  if (!isMounted) return;
+                  const freshLoc: LocationData = {
+                    lat,
+                    lng,
+                    accuracy,
+                    address: addr.full,
+                    shortAddress: addr.short,
+                    road: addr.road,
+                    neighborhood: addr.neighborhood,
+                    city: addr.city,
+                    state: addr.state,
+                    lastUpdated: timeStr,
+                    isLive: true,
+                  };
+                  updateLocationData(freshLoc);
+                });
               }
+
               const updated: LocationData = {
                 ...prev,
                 lat,
@@ -287,12 +316,12 @@ export function useDeviceLocation() {
               return updated;
             });
           },
-          () => {
-            // silent watch error handler
+          (err) => {
+            console.warn('Geolocation watch notice:', err?.message);
           },
           {
             enableHighAccuracy: true,
-            maximumAge: 30000,
+            maximumAge: 10000,
             timeout: 20000,
           }
         );
@@ -307,7 +336,7 @@ export function useDeviceLocation() {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
     };
-  }, [fetchLocation]);
+  }, [fetchLocation, resolveAddress, updateLocationData]);
 
   return {
     location,

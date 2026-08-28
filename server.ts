@@ -84,6 +84,7 @@ app.get("/api/geocode", async (req, res) => {
       {
         headers: {
           "User-Agent": "SosMulherApp/2.0 (contato@sosmulher.app)",
+          "Accept-Language": "pt-BR,pt;q=0.9",
         },
       }
     );
@@ -97,21 +98,25 @@ app.get("/api/geocode", async (req, res) => {
     }
     const data = await response.json();
     const addr = data.address || {};
-    const road = addr.road || addr.pedestrian || addr.street || addr.footway || "";
+    const road = addr.road || addr.pedestrian || addr.street || addr.footway || addr.residential || addr.avenue || addr.highway || "";
     const number = addr.house_number ? `, ${addr.house_number}` : "";
-    const neighborhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || "";
-    const city = addr.city || addr.town || addr.municipality || addr.village || addr.county || "Brasil";
+    const neighborhood = addr.neighbourhood || addr.suburb || addr.quarter || addr.city_district || addr.residential || "";
+    const city = addr.city || addr.town || addr.municipality || addr.village || addr.hamlet || addr.county || addr.state_district || "";
     const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : "");
 
     let short_name = "";
     if (road && neighborhood) {
       short_name = `${road}${number} - ${neighborhood}`;
-    } else if (road) {
+    } else if (road && city) {
       short_name = `${road}${number}, ${city}`;
-    } else if (neighborhood) {
+    } else if (road) {
+      short_name = `${road}${number}`;
+    } else if (neighborhood && city) {
       short_name = `${neighborhood}, ${city} - ${state}`;
+    } else if (city) {
+      short_name = `${city}${state ? ` - ${state}` : ""}`;
     } else {
-      short_name = `${city} - ${state}`;
+      short_name = data.display_name?.split(",")[0] || `GPS: ${Number(lat).toFixed(4)}, ${Number(lng).toFixed(4)}`;
     }
 
     res.json({
@@ -132,6 +137,31 @@ app.get("/api/geocode", async (req, res) => {
       lat: Number(req.query.lat),
       lng: Number(req.query.lng),
     });
+  }
+});
+
+// Fast IP-based approximate location helper
+app.get("/api/ip-location", async (req, res) => {
+  try {
+    const clientIp = req.headers["x-forwarded-for"] || req.socket.remoteAddress || "";
+    const ip = Array.isArray(clientIp) ? clientIp[0] : clientIp.split(",")[0].trim();
+
+    const response = await fetch(`https://ipapi.co/${ip && ip !== "127.0.0.1" && ip !== "::1" ? `${ip}/` : ""}json/`);
+    if (response.ok) {
+      const data = await response.json();
+      if (data && data.latitude && data.longitude) {
+        return res.json({
+          lat: data.latitude,
+          lng: data.longitude,
+          city: data.city || "",
+          state: data.region_code || data.region || "",
+          country: data.country_name || "Brasil",
+        });
+      }
+    }
+    res.json({ error: "IP location unavailable" });
+  } catch (err) {
+    res.json({ error: "IP location error" });
   }
 });
 

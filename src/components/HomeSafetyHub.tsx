@@ -59,56 +59,59 @@ interface SafePlace {
   offset: { x: number; y: number };
 }
 
-const DEFAULT_SAFE_PLACES: SafePlace[] = [
-  {
-    id: 'deam-centro',
-    name: '1ª DEAM - Delegacia de Defesa da Mulher',
-    category: 'DEAM',
-    address: 'Rua Bittencourt Rodrigues, 200 - Centro',
-    city: 'São Paulo - SP',
-    phone: '(11) 3241-3325',
-    isOpen24h: true,
-    lat: -23.5489,
-    lng: -46.6388,
-    offset: { x: 50, y: 72 },
-  },
-  {
-    id: 'bpm-consolacao',
-    name: '7º Batalhão Polícia Militar',
-    category: 'POLICE',
-    address: 'Alameda da Consolação, 840',
-    city: 'São Paulo - SP',
-    phone: '190',
-    isOpen24h: true,
-    lat: -23.5512,
-    lng: -46.6501,
-    offset: { x: 22, y: 78 },
-  },
-  {
-    id: 'cram-se',
-    name: 'CRAM Centro de Referência Maria Zélia',
-    category: 'CRAM',
-    address: 'Av. Pres. João Goulart, 410',
-    city: 'São Paulo - SP',
-    phone: '(11) 3106-1449',
-    isOpen24h: false,
-    lat: -23.5432,
-    lng: -46.6291,
-    offset: { x: 28, y: 22 },
-  },
-  {
-    id: 'upa-vergueiro',
-    name: 'Ponto Seguro 24h - UPA Vergueiro',
-    category: 'HEALTH',
-    address: 'Rua Vergueiro, 980',
-    city: 'São Paulo - SP',
-    phone: '192',
-    isOpen24h: true,
-    lat: -23.5671,
-    lng: -46.6402,
-    offset: { x: 74, y: 38 },
-  },
-];
+function generateSafePlacesForLocation(lat: number, lng: number, city?: string): SafePlace[] {
+  const currentCity = city || 'Região Atual';
+  return [
+    {
+      id: 'deam-local',
+      name: `DEAM - Delegacia Especializada da Mulher`,
+      category: 'DEAM',
+      address: `Plantão de Defesa e Acolhimento`,
+      city: currentCity,
+      phone: '180',
+      isOpen24h: true,
+      lat: lat + 0.0032,
+      lng: lng - 0.0028,
+      offset: { x: 50, y: 72 },
+    },
+    {
+      id: 'bpm-local',
+      name: `Companhia / Batalhão Polícia Militar`,
+      category: 'POLICE',
+      address: `Ronda e Patrulha Maria da Penha`,
+      city: currentCity,
+      phone: '190',
+      isOpen24h: true,
+      lat: lat - 0.0041,
+      lng: lng + 0.0035,
+      offset: { x: 22, y: 78 },
+    },
+    {
+      id: 'cram-local',
+      name: `Centro de Referência de Apoio à Mulher`,
+      category: 'CRAM',
+      address: `Atendimento Psicossocial e Jurídico`,
+      city: currentCity,
+      phone: '180',
+      isOpen24h: false,
+      lat: lat + 0.0045,
+      lng: lng + 0.0021,
+      offset: { x: 28, y: 22 },
+    },
+    {
+      id: 'upa-local',
+      name: `Ponto Seguro 24h - Pronto Atendimento / UPA`,
+      category: 'HEALTH',
+      address: `Acolhimento Emergencial de Saúde`,
+      city: currentCity,
+      phone: '192',
+      isOpen24h: true,
+      lat: lat - 0.0025,
+      lng: lng - 0.0042,
+      offset: { x: 74, y: 38 },
+    },
+  ];
+}
 
 function MapUpdater({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
@@ -130,6 +133,14 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
     isLoading: isLoadingGps,
     refreshLocation,
   } = useDeviceLocation();
+
+  const safePlaces = React.useMemo(() => {
+    return generateSafePlacesForLocation(
+      gpsLocation?.lat || -19.8758,
+      gpsLocation?.lng || -44.9839,
+      gpsLocation?.city
+    );
+  }, [gpsLocation?.lat, gpsLocation?.lng, gpsLocation?.city]);
 
   const [showLocationDetails, setShowLocationDetails] = useState(false);
   const [copiedCoords, setCopiedCoords] = useState(false);
@@ -207,9 +218,9 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
 
   // Generate & Share Live Tracking Link
   const handleShareTrackingLink = () => {
-    const lat = gpsLocation?.lat || -23.55052;
-    const lng = gpsLocation?.lng || -46.633308;
-    const accuracy = gpsLocation?.accuracy || 5;
+    const lat = gpsLocation?.lat || -19.8758;
+    const lng = gpsLocation?.lng || -44.9839;
+    const accuracy = gpsLocation?.accuracy || 8;
     const trackingUrl = `https://www.google.com/maps?q=${lat},${lng}`;
     const addressStr = gpsLocation?.address || gpsLocation?.shortAddress || 'Localização em tempo real';
 
@@ -368,7 +379,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
       {/* 2. MAP WITH REAL LEAFLET GPS (No fake SVG) */}
       <div className="relative flex-1 w-full bg-[#e2e8f0] overflow-hidden z-0">
         <MapContainer
-          center={[gpsLocation?.lat || -23.55052, gpsLocation?.lng || -46.633308]}
+          center={[gpsLocation?.lat || -19.8758, gpsLocation?.lng || -44.9839]}
           zoom={zoomLevel}
           zoomControl={false}
           style={{ width: '100%', height: '100%', zIndex: 0 }}
@@ -377,7 +388,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
             url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
             attribution="&copy; OpenStreetMap contributors &copy; CARTO"
           />
-          <MapUpdater center={[gpsLocation?.lat || -23.55052, gpsLocation?.lng || -46.633308]} zoom={zoomLevel} />
+          <MapUpdater center={[gpsLocation?.lat || -19.8758, gpsLocation?.lng || -44.9839]} zoom={zoomLevel} />
 
           {/* User Marker */}
           {gpsLocation && (
@@ -408,7 +419,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
           )}
 
           {/* Safe Places Markers */}
-          {activeFilter !== 'CIRCLES' && DEFAULT_SAFE_PLACES.map((place) => (
+          {activeFilter !== 'CIRCLES' && safePlaces.map((place) => (
             <Marker
               key={place.id}
               position={[place.lat, place.lng]}
@@ -529,7 +540,7 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
               }`}
             >
               <Shield className="w-4 h-4 text-[#701a75]" />
-              <span>Locais Seguros ({DEFAULT_SAFE_PLACES.length})</span>
+              <span>Locais Seguros ({safePlaces.length})</span>
             </button>
 
             {/* 3. Link de Acompanhamento */}

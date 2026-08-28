@@ -27,7 +27,7 @@ const WeatherDisguiseScreen: React.FC<{ onExitDisguise: () => void }> = ({ onExi
     let lng = -44.9839;
 
     try {
-      const saved = localStorage.getItem('sos_mulher_accepted_gps_location');
+      const saved = localStorage.getItem('sos_saved_gps_location') || localStorage.getItem('sos_mulher_accepted_gps_location');
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.lat && parsed.lng) {

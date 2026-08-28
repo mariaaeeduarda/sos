@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { EmergencyContact, AppCustomization } from '../types';
 import { useDeviceBattery } from '../hooks/useDeviceBattery';
+import { useDeviceLocation } from '../hooks/useDeviceLocation';
 
 interface CirclesViewProps {
   contacts: EmergencyContact[];
@@ -43,6 +44,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
   onNavigateToMap,
   customization,
 }) => {
+  const { location: gpsLocation } = useDeviceLocation();
   const [searchQuery, setSearchQuery] = useState('');
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
@@ -54,11 +56,11 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
   const [newName, setNewName] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newRelationship, setNewRelationship] = useState('Amiga Próxima');
-  const [newLocation, setNewLocation] = useState('São Paulo - SP');
+  const [newLocation, setNewLocation] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   const appTitle = customization?.name || 'SOS Mulher';
-  const inviteCode = 'SOS-SP-9824';
+  const inviteCode = `SOS-PROT-${Math.floor(1000 + Math.random() * 9000)}`;
   const deviceBattery = useDeviceBattery();
 
   const showToast = (msg: string) => {
@@ -376,7 +378,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
 
                       <div className="flex items-center gap-1 text-slate-500 text-xs mt-1 font-medium truncate">
                         <MapPin className="w-3.5 h-3.5 text-[#db2777] shrink-0" />
-                        <span className="truncate">{contact.location || 'São Paulo - SP'}</span>
+                        <span className="truncate">{contact.location || gpsLocation?.shortAddress || 'Região Atual'}</span>
                       </div>
                     </div>
                   </div>
@@ -614,7 +616,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
             <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2 text-xs">
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-[#db2777]" />
-                <span className="font-bold text-slate-800">{selectedContactMap.location || 'São Paulo - SP'}</span>
+                <span className="font-bold text-slate-800">{selectedContactMap.location || gpsLocation?.shortAddress || 'Região Atual'}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span>Nível de Bateria:</span>

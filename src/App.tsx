@@ -85,8 +85,19 @@ export default function App() {
         setAuthLoading(false);
         return () => unsubDoc();
       } else {
+        // If there's already a saved session (e.g. emergency anonymous access or fallback session), keep it
+        const saved = localStorage.getItem('sos_user_session');
+        if (saved) {
+          try {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.id) {
+              setCurrentUserProfile(parsed);
+              setAuthLoading(false);
+              return;
+            }
+          } catch {}
+        }
         setCurrentUserProfile(null);
-        localStorage.removeItem('sos_user_session');
         setAuthLoading(false);
       }
     });
