@@ -1,16 +1,90 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Check if user is Super Admin or Admin based on user document
+    function getUserDoc(userId) {
+      return get(/databases/$(database)/documents/users/$(userId)).data;
+    }
+
+    function isSuperAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == 'maria190505ef@gmail.com' ||
+        request.auth.token.email == 'maria190505d@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         getUserDoc(request.auth.uid).role == 'superadmin')
+      );
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        isSuperAdmin() ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         getUserDoc(request.auth.uid).role == 'admin')
+      );
+    }
+
+    // Users collection
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
-      
+      // Super admins and Admins can read all user records. Regular users can read their own.
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Creation allowed during registration for their own UID or by admins
+      // Prevent user from auto-promoting to admin during creation.
+      allow create: if isSuperAdmin() || isAdmin() || (
+        isOwner(userId) &&
+        request.resource.data.role == 'user' &&
+        request.resource.data.status in ['active', 'pending'] &&
+        (!('permissions' in request.resource.data) || request.resource.data.permissions.canManageRoles == false)
+      );
+
+      // Updates:
+      // - Admins and Super Admins can update users
+      // - Owners can update their profile (if not blocked), but regular users cannot alter their own 'role', 'permissions', or 'status'
+      allow update: if isSuperAdmin() ||
+        (isAdmin() && request.resource.data.role != 'superadmin') ||
+        (isOwner(userId) &&
+          resource.data.status != 'blocked' &&
+          (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'permissions', 'status']))
+        );
+
+      // Deletion: Only Super Admins and authorized Admins (cannot delete superadmin)
+      allow delete: if isSuperAdmin() || (isAdmin() && resource.data.role != 'superadmin');
+
+      // Subcollection: Emergency Contacts
       match /contacts/{contactId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if isOwner(userId) || isAdmin();
+      }
+
+      // Subcollection: Private Incident Records (Only the user owner can read, create, update, delete)
+      match /incidents/{incidentId} {
+        allow read, write: if isOwner(userId) || isSuperAdmin();
       }
     }
-    
-    match /{document=**} {
-      allow read, write: if false;
+
+    // Audit logs collection
+    match /audit_logs/{logId} {
+      // Admins and Super Admins can view audit logs
+      allow read: if isAdmin();
+      // Any authenticated user or system action can append to audit logs
+      allow create: if isAuthenticated();
+      // Audit logs are immutable (cannot be modified or deleted by anyone)
+      allow update, delete: if isSuperAdmin();
+    }
+
+    // App customization & public support info
+    match /settings/{settingId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
   }
 }

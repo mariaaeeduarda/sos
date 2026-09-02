@@ -56,6 +56,34 @@ export interface LegalGuideItem {
   actionTips: string[];
 }
 
+export type IncidentCategory =
+  | 'AMEACA'
+  | 'AGRESSAO_VERBAL'
+  | 'AGRESSAO_FISICA'
+  | 'DESCUMPRIMENTO_MEDIDA'
+  | 'PERSEGUICAO'
+  | 'COACAO_PATRIMONIAL'
+  | 'OUTRO';
+
+export interface IncidentRecord {
+  id: string;
+  userId: string;
+  title: string;
+  category: IncidentCategory;
+  description: string;
+  incidentDate: string; // YYYY-MM-DD
+  incidentTime: string; // HH:mm
+  location?: string;
+  latitude?: number;
+  longitude?: number;
+  aggressorInfo?: string;
+  witnesses?: string;
+  hasEvidence?: boolean;
+  evidenceNotes?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export type DisguiseMode = 'NONE' | 'CALCULATOR' | 'RECIPES' | 'WEATHER' | 'NOTES';
 
 export type AppIconType = 'shield' | 'heart' | 'calculator' | 'utensils' | 'sun' | 'file' | 'flower' | 'sparkles' | 'book' | 'lock' | 'smile';
