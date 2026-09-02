@@ -121,7 +121,16 @@ export const IncidentReportSection: React.FC<IncidentReportSectionProps> = ({
   const [copySuccessId, setCopySuccessId] = useState<string | null>(null);
 
   // GPS Device Hook
-  const { location: gpsLocation, refreshLocation } = useDeviceLocation();
+  const gpsLocationData = useDeviceLocation();
+  const refreshLocation = gpsLocationData.refresh;
+  const gpsLocation = (gpsLocationData.lat !== null && gpsLocationData.lng !== null) 
+    ? {
+        lat: gpsLocationData.lat,
+        lng: gpsLocationData.lng,
+        accuracy: gpsLocationData.accuracy || 30,
+        address: gpsLocationData.address
+      }
+    : null;
 
   // Load and Subscribe to Incidents
   useEffect(() => {

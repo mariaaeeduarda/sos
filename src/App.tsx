@@ -11,14 +11,10 @@ import { ContactsManager } from './components/ContactsManager';
 import { AIAssistantModal } from './components/AIAssistantModal';
 import { AppCustomizerModal } from './components/AppCustomizerModal';
 import { LoginScreen } from './components/LoginScreen';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { BlockedUserScreen } from './components/BlockedUserScreen';
 import { EmergencyContact, DisguiseMode, AppCustomization, AppUser } from './types';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { syncUserProfile } from './lib/userService';
-import { logAuditEvent } from './lib/auditLogger';
 import {
   Home,
   Users,
@@ -53,26 +49,12 @@ export default function App() {
     }
   });
   const [authLoading, setAuthLoading] = useState(true);
-  const [isAdminView, setIsAdminView] = useState(false);
 
   // Auth & Firestore real-time profile synchronization
   useEffect(() => {
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
       if (user) {
-        // Sync profile immediately and listen to real-time changes
-        try {
-          const profile = await syncUserProfile(
-            user.uid,
-            user.email || '',
-            user.displayName || undefined
-          );
-          setCurrentUserProfile(profile);
-          localStorage.setItem('sos_user_session', JSON.stringify(profile));
-        } catch (err) {
-          console.warn('Profile sync fallback:', err);
-        }
-
         // Listen for Firestore real-time updates (e.g. if an admin blocks or changes role)
         const unsubDoc = onSnapshot(doc(db, 'users', user.uid), (docSnap) => {
           if (docSnap.exists()) {
@@ -93,18 +75,6 @@ export default function App() {
     });
 
     return () => unsubscribeAuth();
-  }, []);
-
-  // Listen to hash changes (e.g. #admin)
-  useEffect(() => {
-    const checkHash = () => {
-      if (window.location.hash === '#admin') {
-        setIsAdminView(true);
-      }
-    };
-    checkHash();
-    window.addEventListener('hashchange', checkHash);
-    return () => window.removeEventListener('hashchange', checkHash);
   }, []);
 
   // Saved App Customization (Name & Icon)
@@ -190,15 +160,6 @@ export default function App() {
 
   const handleLogout = async () => {
     if (currentUserProfile) {
-      await logAuditEvent({
-        actorId: currentUserProfile.id,
-        actorName: currentUserProfile.name,
-        actorEmail: currentUserProfile.email,
-        action: 'LOGOUT',
-        targetUserId: currentUserProfile.id,
-        targetUserName: currentUserProfile.name,
-        details: 'Encerrou a sessão no aplicativo.',
-      });
       // Clear sensitive local cache on logout
       localStorage.removeItem(`sos_user_incidents_${currentUserProfile.id}`);
     }
@@ -210,10 +171,6 @@ export default function App() {
     localStorage.removeItem('sos_panic_logs');
     setCurrentUserProfile(null);
     setFirebaseUser(null);
-    setIsAdminView(false);
-    if (window.location.hash === '#admin') {
-      window.location.hash = '';
-    }
   };
 
   // Loading state
@@ -231,9 +188,6 @@ export default function App() {
       <LoginScreen
         onLoginSuccess={(profile) => {
           setCurrentUserProfile(profile);
-          if (profile.role === 'superadmin' || profile.role === 'admin') {
-            setIsAdminView(true);
-          }
         }}
         customization={appCustomization}
       />
@@ -243,31 +197,16 @@ export default function App() {
   // If user account is BLOCKED: Show polite suspended access screen
   if (currentUserProfile.status === 'blocked') {
     return (
-      <BlockedUserScreen
-        user={currentUserProfile}
-        onLogout={handleLogout}
-      />
+      <div className="min-h-[100dvh] flex flex-col items-center justify-center p-6 text-center space-y-4">
+        <h1 className="text-2xl font-bold text-rose-600">Acesso Suspenso</h1>
+        <p className="text-slate-600">Sua conta foi suspensa por motivos de segurança.</p>
+        <button onClick={handleLogout} className="px-4 py-2 bg-slate-200 rounded-xl font-medium">Sair</button>
+      </div>
     );
   }
 
-  // Admin View (if requested and user has role admin or superadmin)
   const isSuperOrAdmin =
     currentUserProfile.role === 'superadmin' || currentUserProfile.role === 'admin';
-
-  if (isAdminView && isSuperOrAdmin) {
-    return (
-      <AdminDashboard
-        currentUser={currentUserProfile}
-        onExitAdmin={() => {
-          setIsAdminView(false);
-          if (window.location.hash === '#admin') {
-            window.location.hash = '';
-          }
-        }}
-        onLogout={handleLogout}
-      />
-    );
-  }
 
   // Render Cover / Disguise App if active
   if (disguiseMode !== 'NONE') {
@@ -292,8 +231,6 @@ export default function App() {
             if (mainBtn) mainBtn.scrollIntoView({ behavior: 'smooth' });
           }}
           onOpenCustomizer={() => setShowCustomizerModal(true)}
-          onOpenAdmin={isSuperOrAdmin ? () => setIsAdminView(true) : undefined}
-          userRole={currentUserProfile.role}
           disguiseMode={disguiseMode}
           customization={appCustomization}
         />
@@ -313,12 +250,15 @@ export default function App() {
         {activeTab === 'HOME' && (
           <HomeSafetyHub
             contacts={contacts}
-            onOpenContactsModal={() => setShowContactsModal(true)}
-            onGoToSOS={() => setActiveTab('SOS')}
-            onGoToCalls={() => setActiveTab('SAFEMAP')}
-            onActivateDisguise={() => setDisguiseMode('CALCULATOR')}
-            onGoToSettings={() => setActiveTab('SETTINGS')}
             customization={appCustomization}
+            onActivateDisguise={(mode) => setDisguiseMode(mode)}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onOpenAi={(topic) => openAiWithTopic(topic)}
+            onTriggerPanic={() => {
+              setActiveTab('SOS');
+              const mainBtn = document.getElementById('panic-main-btn');
+              if (mainBtn) mainBtn.scrollIntoView({ behavior: 'smooth' });
+            }}
           />
         )}
 
@@ -326,10 +266,7 @@ export default function App() {
         {activeTab === 'CIRCLES' && (
           <CirclesView
             contacts={contacts}
-            onSaveContacts={handleSaveContacts}
-            onActivateDisguise={() => setDisguiseMode('CALCULATOR')}
-            onNavigateToMap={() => setActiveTab('HOME')}
-            customization={appCustomization}
+            onUpdateContacts={handleSaveContacts}
           />
         )}
 
@@ -337,7 +274,7 @@ export default function App() {
         {activeTab === 'SAFEMAP' && (
           <div className="space-y-4">
             <SupportLocator />
-            <EmergencyCalls onOpenGuides={() => setActiveTab('SETTINGS')} />
+            <EmergencyCalls />
           </div>
         )}
 
@@ -400,29 +337,6 @@ export default function App() {
               </div>
             )}
 
-            {/* Admin Management Panel Callout if Admin / Super Admin */}
-            {isSuperOrAdmin && (
-              <div className="bg-gradient-to-r from-slate-900 to-[#701a75] text-white rounded-3xl p-5 shadow-md flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3.5">
-                  <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-white shrink-0">
-                    <ShieldCheck className="w-6 h-6 text-purple-300" />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-sm text-white">Painel Administrativo</h4>
-                    <p className="text-xs text-white/80 mt-0.5">
-                      Gerencie usuários, permissões, bloqueios e auditoria.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setIsAdminView(true)}
-                  className="bg-white text-slate-900 hover:bg-slate-100 font-bold py-2.5 px-4 rounded-2xl text-xs whitespace-nowrap transition shadow-sm"
-                >
-                  Abrir Painel
-                </button>
-              </div>
-            )}
-
             {/* Quick App Customization Tile */}
             <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs space-y-3">
               <div className="flex items-center justify-between">
@@ -463,7 +377,7 @@ export default function App() {
             </div>
 
             {/* Guides & Laws */}
-            <RightsAndGuides onOpenAiAssistant={openAiWithTopic} />
+            <RightsAndGuides onOpenAi={openAiWithTopic} />
 
             {/* Quick stealth exit */}
             <div className="bg-white rounded-3xl p-4 border border-slate-200/80 shadow-xs flex items-center justify-between">
@@ -603,19 +517,22 @@ export default function App() {
       )}
 
       {/* AI Assistant Modal */}
-      <AIAssistantModal
-        isOpen={showAiModal}
-        onClose={() => setShowAiModal(false)}
-        initialTopic={aiInitialTopic}
-      />
+      {showAiModal && (
+        <AIAssistantModal
+          onClose={() => setShowAiModal(false)}
+          initialTopic={aiInitialTopic}
+        />
+      )}
 
       {/* App Customizer Modal */}
-      <AppCustomizerModal
-        isOpen={showCustomizerModal}
-        onClose={() => setShowCustomizerModal(false)}
-        currentCustomization={appCustomization}
-        onSave={handleSaveCustomization}
-      />
+      {showCustomizerModal && (
+        <AppCustomizerModal
+          customization={appCustomization}
+          onSaveCustomization={handleSaveCustomization}
+          onLogout={handleLogout}
+          onClose={() => setShowCustomizerModal(false)}
+        />
+      )}
     </div>
   );
 }

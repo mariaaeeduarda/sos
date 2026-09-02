@@ -1,5 +1,16 @@
 export type ServiceCategory = 'DEAM' | 'CRAM' | 'CREAS' | 'POLICIA' | 'HOSPITAL' | 'DEFENSORIA';
 
+export interface AppUser {
+  id: string;
+  uid?: string;
+  email: string;
+  name?: string;
+  role: 'superadmin' | 'admin' | 'user';
+  status: 'active' | 'blocked';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface EmergencyContact {
   id: string;
   name: string;

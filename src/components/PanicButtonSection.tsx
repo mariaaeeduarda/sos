@@ -81,14 +81,23 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   const [stationSearchQuery, setStationSearchQuery] = useState('');
 
   // Unified Device Location Hook (Single Authorization)
-  const {
-    location: gpsLocation,
-    isLoading: isLoadingGps,
-    error: gpsError,
-    isPermissionGranted,
-    grantPermissionAndLocate,
-    refreshLocation,
-  } = useDeviceLocation();
+  const gpsLocationData = useDeviceLocation();
+  const gpsError = gpsLocationData.error;
+  const isLoadingGps = gpsLocationData.loading;
+  const refreshLocation = gpsLocationData.refresh;
+  
+  const gpsLocation = (gpsLocationData.lat !== null && gpsLocationData.lng !== null) 
+    ? {
+        lat: gpsLocationData.lat,
+        lng: gpsLocationData.lng,
+        accuracy: gpsLocationData.accuracy || 30,
+        address: gpsLocationData.address,
+        lastUpdated: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      }
+    : null;
+    
+  const isPermissionGranted = !gpsError;
+  const grantPermissionAndLocate = refreshLocation;
 
   const [isSilentMode, setIsSilentMode] = useState(true);
   const [shareStatusMsg, setShareStatusMsg] = useState<string | null>(null);
@@ -191,7 +200,7 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
     const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
     const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
     const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const batteryStr = `🔋 Bateria do Celular: ${deviceBattery.level}%${deviceBattery.isCharging ? ' (Carregando)' : ''}`;
+    const batteryStr = `🔋 Bateria do Celular: ${deviceBattery.level}%`;
 
     return encodeURIComponent(
       `🚨 ALERTA DE EMERGÊNCIA (SOS MULHER) 🚨\nPreciso de ajuda urgente!\n` +
