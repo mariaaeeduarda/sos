@@ -1,139 +1,79 @@
-import React, { useState } from 'react';
-import { EyeOff, Phone, ChevronDown, Palette, Shield } from 'lucide-react';
+import React from 'react';
 import { DisguiseMode, AppCustomization } from '../types';
-import { ICON_MAP } from './AppCustomizerModal';
+import {
+  Shield,
+  Calculator,
+  Users,
+  Settings,
+  AlertTriangle,
+  Lock,
+  Sparkles
+} from 'lucide-react';
 
 interface NavbarProps {
   onActivateDisguise: (mode: DisguiseMode) => void;
   onOpenContactsModal: () => void;
   onQuickPanic: () => void;
   onOpenCustomizer: () => void;
-  onOpenAdmin?: () => void;
-  userRole?: string;
   disguiseMode: DisguiseMode;
   customization: AppCustomization;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onActivateDisguise,
+  onOpenContactsModal,
+  onQuickPanic,
   onOpenCustomizer,
-  onOpenAdmin,
-  userRole,
-  customization,
+  customization
 }) => {
-  const [showDisguiseMenu, setShowDisguiseMenu] = useState(false);
-
-  const handleSelectDisguise = (mode: DisguiseMode) => {
-    setShowDisguiseMenu(false);
-    onActivateDisguise(mode);
-  };
-
-  const IconComponent = ICON_MAP[customization.icon] || ICON_MAP.shield;
-  const isAdminUser = userRole === 'superadmin' || userRole === 'admin';
-
   return (
-    <header className="bg-white/90 backdrop-blur-md text-slate-800 border-b border-slate-200/80 sticky top-0 z-40 shadow-xs">
-      <div className="max-w-md sm:max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-        {/* App Title & Brand */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-2xl bg-[#fce7f3] text-[#701a75] border border-pink-200/80 flex items-center justify-center shrink-0 shadow-xs">
-            <IconComponent className="w-4 h-4" />
+    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-pink-100/80 px-4 py-2.5 shadow-xs">
+      <div className="max-w-md sm:max-w-2xl mx-auto flex items-center justify-between">
+        {/* Brand */}
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#701a75] to-[#db2777] flex items-center justify-center text-white shadow-xs">
+            <Shield className="w-4 h-4" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <h1 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-tight truncate">
-                {customization.name}
-              </h1>
-              {isAdminUser && (
-                <span className="bg-purple-100 text-purple-800 text-[10px] font-bold px-1.5 py-0.2 rounded-md border border-purple-200 uppercase shrink-0">
-                  {userRole}
-                </span>
-              )}
-            </div>
-            {customization.subtitle && (
-              <p className="text-[11px] text-slate-500 hidden sm:block truncate">
-                {customization.subtitle}
-              </p>
-            )}
+          <div>
+            <h1 className="text-sm font-extrabold text-[#701a75] tracking-tight leading-none">
+              {customization.name || 'SOS Mulher'}
+            </h1>
+            <span className="text-[10px] text-slate-400 font-medium">
+              Rede de Proteção Ativa
+            </span>
           </div>
         </div>
 
-        {/* Action Controls */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Admin Panel Button for Admins */}
-          {isAdminUser && onOpenAdmin && (
-            <button
-              onClick={onOpenAdmin}
-              className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-1.5 rounded-2xl text-xs flex items-center gap-1.5 transition shadow-xs"
-              title="Acessar Painel de Gestão e Usuários"
-            >
-              <Shield className="w-3.5 h-3.5 text-purple-400" />
-              <span className="hidden xs:inline">Admin</span>
-            </button>
-          )}
-
-          {/* Customizer App Button */}
+        {/* Quick Actions */}
+        <div className="flex items-center gap-1.5">
+          {/* Quick Disguise to Calculator */}
           <button
-            onClick={onOpenCustomizer}
-            className="p-2 text-slate-500 hover:text-[#701a75] hover:bg-pink-50 rounded-2xl transition text-xs font-medium"
-            title="Personalizar Nome e Ícone do App"
+            onClick={() => onActivateDisguise('CALCULATOR')}
+            title="Camuflar como Calculadora"
+            className="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-2.5 py-1.5 rounded-xl text-xs transition active:scale-95"
           >
-            <Palette className="w-4 h-4" />
+            <Calculator className="w-3.5 h-3.5 text-slate-600" />
+            <span className="hidden xs:inline">Disfarce</span>
           </button>
 
-          {/* Quick Disguise Button Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setShowDisguiseMenu(!showDisguiseMenu)}
-              className="bg-slate-100 hover:bg-slate-150 text-slate-700 font-medium px-3 py-1.5 rounded-2xl text-xs flex items-center gap-1.5 transition border border-slate-200/60"
-              title="Ativar modo disfarce rápido"
-            >
-              <EyeOff className="w-3.5 h-3.5 text-slate-500" />
-              <span>Disfarçar</span>
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {/* Disguise Options Dropdown */}
-            {showDisguiseMenu && (
-              <div className="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-3xl shadow-xl py-2 text-xs z-50 text-slate-700">
-                <div className="px-3.5 py-1.5 text-[10px] uppercase font-bold text-slate-400 tracking-wider">
-                  Tela de Disfarce:
-                </div>
-                <button
-                  onClick={() => handleSelectDisguise('CALCULATOR')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-pink-50 hover:text-[#701a75] flex items-center justify-between transition"
-                >
-                  <span>🧮 Calculadora</span>
-                </button>
-                <button
-                  onClick={() => handleSelectDisguise('RECIPES')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-pink-50 hover:text-[#701a75] flex items-center justify-between transition"
-                >
-                  <span>🍲 Receitas</span>
-                </button>
-                <button
-                  onClick={() => handleSelectDisguise('WEATHER')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-pink-50 hover:text-[#701a75] flex items-center justify-between transition"
-                >
-                  <span>☀️ Clima & Tempo</span>
-                </button>
-                <button
-                  onClick={() => handleSelectDisguise('NOTES')}
-                  className="w-full text-left px-3.5 py-2 hover:bg-pink-50 hover:text-[#701a75] flex items-center justify-between transition"
-                >
-                  <span>📝 Bloco de Notas</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Direct Emergency Call Button */}
-          <a
-            href="tel:190"
-            className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3.5 py-1.5 rounded-2xl text-xs flex items-center gap-1.5 transition shadow-xs"
+          {/* Quick SOS Panic */}
+          <button
+            onClick={onQuickPanic}
+            title="Ativar Pânico"
+            className="flex items-center gap-1 bg-rose-600 hover:bg-rose-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-xs transition active:scale-95 animate-pulse"
           >
-            <Phone className="w-3.5 h-3.5" /> 190
-          </a>
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>SOS</span>
+          </button>
+
+          {/* Settings Customizer */}
+          <button
+            onClick={onOpenCustomizer}
+            title="Configurações"
+            className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl transition"
+          >
+            <Settings className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </header>

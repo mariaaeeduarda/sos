@@ -2,76 +2,27 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "User profile with roles, permissions, status and emergency circle data",
+      "description": "User profile with verified WhatsApp phone number",
       "type": "object",
       "properties": {
-        "id": {
+        "phoneNumber": {
           "type": "string",
-          "description": "Unique user ID matching Firebase Auth UID"
+          "description": "User's registered phone number"
         },
         "name": {
           "type": "string",
-          "description": "User full display name"
-        },
-        "email": {
-          "type": "string",
-          "description": "User email address"
-        },
-        "phoneNumber": {
-          "type": "string",
-          "description": "User registered phone number"
-        },
-        "photoURL": {
-          "type": "string",
-          "description": "Profile picture URL"
+          "description": "User display name"
         },
         "createdAt": {
           "type": "string",
           "description": "Creation timestamp in ISO format"
         },
-        "lastLoginAt": {
-          "type": "string",
-          "description": "Last login timestamp in ISO format"
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "blocked", "pending"],
-          "description": "Account status (Ativo, Bloqueado, Pendente)"
-        },
-        "role": {
-          "type": "string",
-          "enum": ["superadmin", "admin", "user"],
-          "description": "User type and access level"
-        },
-        "permissions": {
-          "type": "object",
-          "description": "Granular user permissions object",
-          "properties": {
-            "canViewUsers": { "type": "boolean" },
-            "canCreateUsers": { "type": "boolean" },
-            "canEditUsers": { "type": "boolean" },
-            "canBlockUsers": { "type": "boolean" },
-            "canDeleteUsers": { "type": "boolean" },
-            "canManageRoles": { "type": "boolean" },
-            "canManagePermissions": { "type": "boolean" },
-            "canViewLogs": { "type": "boolean" },
-            "canExportData": { "type": "boolean" }
-          }
-        },
         "isVerified": {
           "type": "boolean",
-          "description": "Whether user account is verified"
-        },
-        "blockedReason": {
-          "type": "string",
-          "description": "Reason for account suspension or blocking"
-        },
-        "notes": {
-          "type": "string",
-          "description": "Internal administrative notes"
+          "description": "Whether phone was verified with OTP"
         }
       },
-      "required": ["name", "email", "createdAt", "status", "role"]
+      "required": ["phoneNumber", "createdAt", "isVerified"]
     },
     "EmergencyContact": {
       "title": "EmergencyContact",
@@ -96,72 +47,16 @@
         }
       },
       "required": ["name", "phone"]
-    },
-    "AuditLog": {
-      "title": "AuditLog",
-      "description": "Administrative and critical security event log",
-      "type": "object",
-      "properties": {
-        "actorId": {
-          "type": "string",
-          "description": "UID of the user performing the action"
-        },
-        "actorName": {
-          "type": "string",
-          "description": "Display name of the actor"
-        },
-        "actorEmail": {
-          "type": "string",
-          "description": "Email of the actor"
-        },
-        "action": {
-          "type": "string",
-          "enum": [
-            "LOGIN",
-            "LOGOUT",
-            "CREATE_USER",
-            "UPDATE_USER",
-            "BLOCK_USER",
-            "UNBLOCK_USER",
-            "DELETE_USER",
-            "UPDATE_PERMISSIONS",
-            "UPDATE_ROLE",
-            "SOS_TRIGGERED"
-          ],
-          "description": "Action performed"
-        },
-        "targetUserId": {
-          "type": "string",
-          "description": "UID of the affected user"
-        },
-        "targetUserName": {
-          "type": "string",
-          "description": "Name of the affected user"
-        },
-        "details": {
-          "type": "string",
-          "description": "Human-readable description of the action"
-        },
-        "timestamp": {
-          "type": "string",
-          "description": "Timestamp in ISO format"
-        }
-      },
-      "required": ["actorId", "action", "details", "timestamp"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": "User",
-      "description": "Stores user registration, roles, permissions and status"
+      "description": "Stores user registration and verification details"
     },
     "/users/{userId}/contacts/{contactId}": {
       "schema": "EmergencyContact",
       "description": "Stores user trusted circle contacts"
-    },
-    "/audit_logs/{logId}": {
-      "schema": "AuditLog",
-      "description": "Stores administrative activity audit logs"
     }
   }
 }

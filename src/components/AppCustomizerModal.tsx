@@ -1,281 +1,178 @@
 import React, { useState } from 'react';
+import { AppCustomization, AppIconType } from '../types';
 import {
+  Palette,
   Shield,
   Heart,
   Calculator,
   Utensils,
   Sun,
   FileText,
-  Flower2,
-  Sparkles,
-  BookOpen,
   Lock,
-  Smile,
+  Key,
+  LogOut,
   X,
-  Check,
-  RotateCcw,
-  Palette
+  Check
 } from 'lucide-react';
-import { AppCustomization, AppIconType } from '../types';
 
 interface AppCustomizerModalProps {
-  isOpen: boolean;
+  customization: AppCustomization;
+  onSaveCustomization: (customization: AppCustomization) => void;
+  onLogout: () => void;
   onClose: () => void;
-  currentCustomization: AppCustomization;
-  onSave: (customization: AppCustomization) => void;
 }
 
-export const ICON_MAP: Record<AppIconType, React.FC<{ className?: string }>> = {
-  shield: Shield,
-  heart: Heart,
-  calculator: Calculator,
-  utensils: Utensils,
-  sun: Sun,
-  file: FileText,
-  flower: Flower2,
-  sparkles: Sparkles,
-  book: BookOpen,
-  lock: Lock,
-  smile: Smile,
-};
-
-const PRESETS: Array<{ label: string; config: AppCustomization }> = [
-  {
-    label: '🛡️ SOS Mulher (Padrão)',
-    config: {
-      name: 'SOS Mulher',
-      subtitle: 'Rede de Proteção & Apoio de Emergência',
-      icon: 'shield',
-    },
-  },
-  {
-    label: '🧮 Minhas Finanças',
-    config: {
-      name: 'Minhas Finanças',
-      subtitle: 'Controle de despesas e planejamento',
-      icon: 'calculator',
-    },
-  },
-  {
-    label: '🍲 Caderno de Receitas',
-    config: {
-      name: 'Receitas Favoritas',
-      subtitle: 'Guia de culinária e pratos caseiros',
-      icon: 'utensils',
-    },
-  },
-  {
-    label: '☀️ Tempo & Clima',
-    config: {
-      name: 'Clima Local',
-      subtitle: 'Previsão meteorológica do dia',
-      icon: 'sun',
-    },
-  },
-  {
-    label: '📝 Bloco de Notas',
-    config: {
-      name: 'Minhas Anotações',
-      subtitle: 'Lembretes diários e compromissos',
-      icon: 'file',
-    },
-  },
-  {
-    label: '🌸 Meu Diário',
-    config: {
-      name: 'Meu Diário',
-      subtitle: 'Pensamentos e anotações pessoais',
-      icon: 'flower',
-    },
-  },
-];
-
 export const AppCustomizerModal: React.FC<AppCustomizerModalProps> = ({
-  isOpen,
+  customization,
+  onSaveCustomization,
+  onLogout,
   onClose,
-  currentCustomization,
-  onSave,
 }) => {
-  const [name, setName] = useState(currentCustomization.name);
-  const [subtitle, setSubtitle] = useState(currentCustomization.subtitle);
-  const [selectedIcon, setSelectedIcon] = useState<AppIconType>(currentCustomization.icon);
+  const [appName, setAppName] = useState(customization.name || 'SOS Mulher');
+  const [appSubtitle, setAppSubtitle] = useState(customization.subtitle || 'Rede de Proteção');
+  const [pin, setPin] = useState('');
+  const [selectedIcon, setSelectedIcon] = useState<AppIconType>(customization.icon || 'shield');
 
-  if (!isOpen) return null;
+  const presets = [
+    { name: 'SOS Mulher', subtitle: 'Rede de Proteção & Apoio', icon: 'shield' as AppIconType },
+    { name: 'Calculadora Padrão', subtitle: 'Utilitário do Sistema', icon: 'calculator' as AppIconType },
+    { name: 'Caderno de Receitas', subtitle: 'Minhas receitas favoritas', icon: 'utensils' as AppIconType },
+    { name: 'Bloco de Notas', subtitle: 'Anotações diárias', icon: 'file' as AppIconType },
+    { name: 'Previsão do Tempo', subtitle: 'Clima e temperatura', icon: 'sun' as AppIconType },
+  ];
 
-  const handleApplyPreset = (presetConfig: AppCustomization) => {
-    setName(presetConfig.name);
-    setSubtitle(presetConfig.subtitle);
-    setSelectedIcon(presetConfig.icon);
-  };
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const newPin = pin.trim();
+    let hashedPin = customization.unlockPin || '';
+    
+    if (newPin) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(newPin);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      hashedPin = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    } else if (!hashedPin) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode('190');
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      hashedPin = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
 
-  const handleSave = () => {
-    const updated: AppCustomization = {
-      name: name.trim() || 'SOS Mulher',
-      subtitle: subtitle.trim(),
+    onSaveCustomization({
+      name: appName.trim() || 'SOS Mulher',
+      subtitle: appSubtitle.trim(),
       icon: selectedIcon,
-    };
-    onSave(updated);
+      unlockPin: hashedPin,
+    });
     onClose();
   };
 
-  const handleReset = () => {
-    const defaultVal: AppCustomization = {
-      name: 'SOS Mulher',
-      subtitle: 'Rede de Proteção & Apoio de Emergência',
-      icon: 'shield',
-    };
-    setName(defaultVal.name);
-    setSubtitle(defaultVal.subtitle);
-    setSelectedIcon(defaultVal.icon);
-  };
-
-  const ActiveIconComponent = ICON_MAP[selectedIcon] || Shield;
-
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="bg-white text-slate-800 border border-slate-200 rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-150 pb-3">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#fce7f3] text-[#701a75] rounded-2xl border border-pink-200">
-              <Palette className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-bold text-base text-slate-900">Personalizar Aplicativo</h3>
-              <p className="text-xs text-slate-500">
-                Altere o nome e ícone para sua preferência ou disfarce
-              </p>
-            </div>
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+      <div className="bg-white rounded-3xl p-5 max-w-sm w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-4">
+        <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+          <div className="flex items-center gap-2">
+            <Palette className="w-5 h-5 text-[#701a75]" />
+            <h3 className="font-black text-sm text-slate-900">Personalização & Camuflagem</h3>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition"
-          >
+          <button onClick={onClose} className="p-1 text-slate-400 hover:text-slate-700">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Live Preview Box */}
-        <div className="space-y-1.5">
-          <label className="text-[11px] font-semibold text-slate-600 block">
-            Pré-visualização do Topo
-          </label>
-          <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-[#fce7f3] text-[#701a75] border border-pink-200 flex items-center justify-center shrink-0 shadow-xs">
-              <ActiveIconComponent className="w-4 h-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h1 className="font-bold text-sm text-slate-900 truncate">{name || 'Nome do Aplicativo'}</h1>
-              <p className="text-xs text-slate-500 truncate">
-                {subtitle || 'Subtítulo do aplicativo'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Presets */}
-        <div className="space-y-1.5">
-          <label className="text-[11px] font-semibold text-slate-600 block">
-            Modelos Rápidos de Disfarce
+        {/* Quick Presets */}
+        <div>
+          <label className="text-xs font-bold text-slate-700 block mb-1.5">
+            Modelos de Camuflagem Rápida:
           </label>
           <div className="grid grid-cols-2 gap-2">
-            {PRESETS.map((preset, idx) => (
+            {presets.map((p) => (
               <button
-                key={idx}
+                key={p.name}
                 type="button"
-                onClick={() => handleApplyPreset(preset.config)}
-                className="text-left p-2.5 bg-slate-50 hover:bg-pink-50 border border-slate-200 hover:border-pink-200 rounded-2xl text-xs font-semibold text-slate-700 hover:text-[#701a75] transition flex items-center justify-between truncate"
+                onClick={() => {
+                  setAppName(p.name);
+                  setAppSubtitle(p.subtitle);
+                  setSelectedIcon(p.icon);
+                }}
+                className="p-2.5 rounded-2xl bg-slate-50 hover:bg-pink-50 border border-slate-200 hover:border-pink-300 text-left text-xs transition"
               >
-                <span className="truncate">{preset.label}</span>
+                <div className="font-bold text-slate-800">{p.name}</div>
+                <div className="text-[10px] text-slate-400 truncate">{p.subtitle}</div>
               </button>
             ))}
           </div>
         </div>
 
-        {/* Custom Form */}
-        <div className="space-y-3 pt-1 border-t border-slate-150">
+        <form onSubmit={handleSave} className="space-y-3 pt-2">
           <div>
-            <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
-              Nome do Aplicativo
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Nome de Exibição do App:
             </label>
             <input
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Ex: Minhas Finanças"
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
-              maxLength={45}
+              value={appName}
+              onChange={(e) => setAppName(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#701a75]"
             />
           </div>
 
           <div>
-            <label className="text-[11px] font-semibold text-slate-600 mb-1 block">
-              Subtítulo / Descrição
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Subtítulo / Descrição:
             </label>
             <input
               type="text"
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Ex: Anotações pessoais"
-              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
-              maxLength={80}
+              value={appSubtitle}
+              onChange={(e) => setAppSubtitle(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#701a75]"
             />
           </div>
 
-          {/* Icon Selector Grid */}
           <div>
-            <label className="text-[11px] font-semibold text-slate-600 mb-1.5 block">
-              Ícone
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              PIN Secreto de Desbloqueio (ex: 190):
             </label>
-            <div className="grid grid-cols-6 gap-2">
-              {(Object.keys(ICON_MAP) as AppIconType[]).map((iconKey) => {
-                const IconComp = ICON_MAP[iconKey];
-                const isSelected = selectedIcon === iconKey;
-                return (
-                  <button
-                    key={iconKey}
-                    type="button"
-                    onClick={() => setSelectedIcon(iconKey)}
-                    className={`p-3 rounded-2xl flex items-center justify-center transition border ${
-                      isSelected
-                        ? 'bg-[#fce7f3] text-[#701a75] border-pink-300 ring-2 ring-pink-100 shadow-xs'
-                        : 'bg-slate-50 text-slate-500 hover:text-slate-800 hover:bg-slate-100 border-slate-200'
-                    }`}
-                  >
-                    <IconComp className="w-4 h-4" />
-                  </button>
-                );
-              })}
-            </div>
+            <input
+              type="text"
+              value={pin}
+              maxLength={6}
+              onChange={(e) => setPin(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2 text-xs focus:outline-none focus:border-[#701a75]"
+            />
+            <p className="text-[10px] text-slate-400 mt-0.5">
+              Digite este código na Calculadora Discreta + "=" para retornar ao SOS.
+            </p>
           </div>
-        </div>
 
-        {/* Actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-150">
-          <button
-            type="button"
-            onClick={handleReset}
-            className="text-xs text-slate-500 hover:text-slate-800 flex items-center gap-1 transition"
-          >
-            <RotateCcw className="w-3.5 h-3.5" /> Padrão (SOS)
-          </button>
-
-          <div className="flex items-center gap-2">
+          <div className="pt-2 flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-2xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition"
+              className="flex-1 bg-slate-100 text-slate-700 font-bold py-2.5 rounded-2xl text-xs"
             >
               Cancelar
             </button>
             <button
-              type="button"
-              onClick={handleSave}
-              className="px-5 py-2 rounded-2xl text-xs font-bold bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200 transition shadow-xs flex items-center gap-1.5"
+              type="submit"
+              className="flex-1 bg-[#701a75] hover:bg-[#58135c] text-white font-bold py-2.5 rounded-2xl text-xs shadow-md"
             >
-              <Check className="w-3.5 h-3.5" /> Salvar
+              Salvar Alterações
             </button>
           </div>
+        </form>
+
+        {/* Logout */}
+        <div className="pt-3 border-t border-slate-100">
+          <button
+            onClick={onLogout}
+            className="w-full bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold py-2.5 rounded-2xl text-xs flex items-center justify-center gap-2 transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sair / Trocar Usuária</span>
+          </button>
         </div>
       </div>
     </div>

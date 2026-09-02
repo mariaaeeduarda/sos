@@ -1,154 +1,178 @@
-import React, { useState } from 'react';
-import { Sparkles, Send, X, Bot, RefreshCw, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { auth } from '../lib/firebase';
+import {
+  Sparkles,
+  Send,
+  X,
+  Bot,
+  User,
+  Shield,
+  Phone,
+  RefreshCw,
+  AlertTriangle
+} from 'lucide-react';
 
-interface Message {
+interface AIAssistantModalProps {
+  initialTopic?: string;
+  onClose: () => void;
+}
+
+interface ChatMessage {
   id: string;
-  sender: 'user' | 'assistant';
+  sender: 'user' | 'bot';
   text: string;
   timestamp: string;
 }
 
-interface AIAssistantModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  initialTopic?: string;
-}
-
 export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
-  isOpen,
+  initialTopic,
   onClose,
 }) => {
-  const [messages, setMessages] = useState<Message[]>([
+  const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
-      sender: 'assistant',
-      text: 'Olá! Sou a Aura, assistente de orientação sobre Direitos da Mulher, Medidas Protetivas e Segurança. Como posso te orientar hoje? (Suas perguntas são privadas e anônimas).',
-      timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      sender: 'bot',
+      text: 'Olá! Sou sua assistente confidencial da Rede de Proteção. Posso te ajudar com dúvidas sobre a Lei Maria da Penha, como pedir Medida Protetiva de Urgência, direitos legais e orientações de segurança. Em caso de perigo imediato, disque 190.',
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);
   const [inputText, setInputText] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const chatEndRef = useRef<HTMLDivElement>(null);
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
 
-  const quickPrompts = [
-    'Como pedir Medida Protetiva urgente?',
-    'O que fazer se o agressor descumprir a medida?',
-    'Quais documentos ter no Plano de Segurança?',
-    'Como comprovar violência psicológica?',
-  ];
+  useEffect(() => {
+    if (initialTopic) {
+      handleSendMessage(initialTopic);
+    }
+  }, [initialTopic]);
 
-  const handleSend = async (customText?: string) => {
-    const textToSend = customText || inputText;
-    if (!textToSend.trim() || isLoading) return;
+  const handleSendMessage = async (customText?: string) => {
+    const text = (customText || inputText).trim();
+    if (!text || loading) return;
 
-    const userMsg: Message = {
+    const userMsg: ChatMessage = {
       id: Date.now().toString(),
       sender: 'user',
-      text: textToSend.trim(),
-      timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      text,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     };
 
     setMessages((prev) => [...prev, userMsg]);
-    if (!customText) setInputText('');
-    setIsLoading(true);
+    setInputText('');
+    setLoading(true);
 
     try {
-      const res = await fetch('/api/assistente', {
+      const userToken = auth.currentUser ? await auth.currentUser.getIdToken() : '';
+      
+      const response = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: textToSend }),
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(userToken ? { 'Authorization': `Bearer ${userToken}` } : {})
+        },
+        body: JSON.stringify({
+          messages: [...messages, userMsg].map((m) => ({
+            role: m.sender === 'user' ? 'user' : 'model',
+            content: m.text,
+          })),
+        }),
       });
 
-      const data = await res.json();
-      const replyText = data.reply || data.fallback || 'Desculpe, tente novamente em alguns instantes.';
+      const data = await response.json();
+      const botReply =
+        data.reply ||
+        'Estamos com você. Para orientação oficial, a Central de Atendimento à Mulher atende 24h gratuitamente pelo 180.';
 
-      const botMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        sender: 'assistant',
-        text: replyText,
-        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-      };
-
-      setMessages((prev) => [...prev, botMsg]);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: (Date.now() + 1).toString(),
+          sender: 'bot',
+          text: botReply,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
     } catch {
       setMessages((prev) => [
         ...prev,
         {
           id: (Date.now() + 1).toString(),
-          sender: 'assistant',
-          text: 'Não foi possível conectar ao servidor no momento. Se precisar de socorro imediato, ligue 190 (Polícia Militar) ou 180 (Central da Mulher).',
-          timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+          sender: 'bot',
+          text: 'Você tem direito à segurança, proteção integral e medida protetiva imediata através do 180 ou 190. Como posso te auxiliar com seus direitos?',
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white w-full max-w-lg rounded-3xl border border-slate-200 flex flex-col h-[85vh] max-h-[600px] overflow-hidden text-slate-800 shadow-2xl">
-        {/* Modal Header */}
-        <div className="bg-slate-50 p-4 flex items-center justify-between border-b border-slate-150">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#fce7f3] text-[#701a75] rounded-2xl border border-pink-200">
-              <Sparkles className="w-4 h-4" />
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+      <div className="bg-white rounded-3xl max-w-md w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-pink-100">
+        {/* Header */}
+        <div className="bg-gradient-to-r from-[#701a75] to-[#9d174d] text-white p-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-white/20 flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-bold text-sm text-slate-900">
-                Aura - Assistente de Orientação
+              <h3 className="font-extrabold text-sm leading-tight">
+                Orientação Confidencial
               </h3>
-              <p className="text-[11px] text-slate-500">
-                Orientação jurídica e de segurança sigilosa
+              <p className="text-[10px] text-pink-200">
+                Assistente de Direitos & Lei Maria da Penha
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-200 transition"
+            className="p-1.5 text-pink-200 hover:text-white rounded-xl transition"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Emergency Alert Bar inside Assistant */}
-        <div className="bg-rose-50 border-b border-rose-100 px-4 py-2 text-[11px] text-rose-800 flex items-center justify-between">
-          <div className="flex items-center gap-1.5 font-medium">
+        {/* Emergency Warning */}
+        <div className="bg-rose-50 px-4 py-2 border-b border-rose-100 flex items-center justify-between text-[11px] text-rose-800 font-semibold">
+          <div className="flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-            <span>Em perigo imediato?</span>
+            <span>Risco físico em andamento?</span>
           </div>
           <a
             href="tel:190"
-            className="font-bold text-white bg-rose-600 hover:bg-rose-700 px-3 py-1 rounded-xl text-xs transition shadow-xs"
+            className="bg-rose-600 text-white px-2.5 py-0.5 rounded-full font-bold text-[10px]"
           >
             Ligar 190
           </a>
         </div>
 
-        {/* Chat Body */}
-        <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#f8fafc]">
+        {/* Messages Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#faf5ff]/40">
           {messages.map((m) => (
             <div
               key={m.id}
-              className={`flex gap-2.5 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+              className={`flex gap-2 ${m.sender === 'user' ? 'justify-end' : 'justify-start'}`}
             >
-              {m.sender === 'assistant' && (
-                <div className="w-7 h-7 rounded-xl bg-[#fce7f3] text-[#701a75] flex items-center justify-center shrink-0 text-xs mt-0.5 border border-pink-200 shadow-xs">
+              {m.sender === 'bot' && (
+                <div className="w-7 h-7 rounded-full bg-[#701a75] text-white flex items-center justify-center shrink-0 mt-1">
                   <Bot className="w-4 h-4" />
                 </div>
               )}
-
               <div
-                className={`max-w-[85%] p-3.5 rounded-3xl text-xs leading-relaxed ${
+                className={`max-w-[82%] rounded-2xl p-3 text-xs leading-relaxed ${
                   m.sender === 'user'
-                    ? 'bg-[#701a75] text-white rounded-br-none shadow-xs'
-                    : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-none shadow-xs'
+                    ? 'bg-[#701a75] text-white rounded-tr-xs shadow-xs'
+                    : 'bg-white text-slate-800 rounded-tl-xs border border-purple-100 shadow-xs whitespace-pre-wrap'
                 }`}
               >
-                <div className="whitespace-pre-wrap">{m.text}</div>
+                {m.text}
                 <div
-                  className={`text-[9px] mt-1.5 text-right ${
+                  className={`text-[9px] mt-1 text-right ${
                     m.sender === 'user' ? 'text-pink-200' : 'text-slate-400'
                   }`}
                 >
@@ -158,41 +182,48 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
             </div>
           ))}
 
-          {isLoading && (
-            <div className="flex gap-2 items-center text-xs text-slate-600 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs max-w-[200px]">
+          {loading && (
+            <div className="flex items-center gap-2 text-xs text-slate-500 bg-white p-3 rounded-2xl w-fit border border-slate-100">
               <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#701a75]" />
-              <span>Buscando resposta...</span>
+              <span>Consultando jurisprudência e diretrizes seguras...</span>
             </div>
           )}
+
+          <div ref={chatEndRef} />
         </div>
 
-        {/* Quick Prompts */}
-        <div className="px-3.5 py-2.5 bg-slate-50 border-t border-slate-200/80 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
-          {quickPrompts.map((p, idx) => (
+        {/* Quick Question Chips */}
+        <div className="p-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+          {[
+            'Como pedir medida protetiva?',
+            'O agressor não sai de casa, o que fazer?',
+            'O que é violência psicológica?',
+            'Como funciona a Central 180?',
+          ].map((chip) => (
             <button
-              key={idx}
-              onClick={() => handleSend(p)}
-              className="bg-white hover:bg-pink-50 text-slate-700 hover:text-[#701a75] px-3 py-1.5 rounded-xl whitespace-nowrap border border-slate-200 transition shrink-0 shadow-xs"
+              key={chip}
+              onClick={() => handleSendMessage(chip)}
+              className="bg-slate-100 hover:bg-pink-50 text-slate-700 hover:text-[#701a75] px-2.5 py-1 rounded-full whitespace-nowrap font-medium transition"
             >
-              {p}
+              {chip}
             </button>
           ))}
         </div>
 
-        {/* Input Bar */}
-        <div className="p-3.5 bg-white border-t border-slate-200 flex items-center gap-2">
+        {/* Input Footer */}
+        <div className="p-3 bg-white border-t border-slate-200 flex items-center gap-2">
           <input
             type="text"
-            placeholder="Digite sua dúvida de segurança ou direitos..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-            className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-pink-300 focus:bg-white transition"
+            onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+            placeholder="Digite sua dúvida confidencial..."
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs focus:outline-none focus:border-[#701a75]"
           />
           <button
-            onClick={() => handleSend()}
-            disabled={!inputText.trim() || isLoading}
-            className="p-2.5 bg-[#fce7f3] hover:bg-pink-200 disabled:opacity-40 text-[#831843] border border-pink-200 rounded-2xl transition"
+            onClick={() => handleSendMessage()}
+            disabled={!inputText.trim() || loading}
+            className="w-10 h-10 rounded-2xl bg-[#701a75] hover:bg-[#58135c] text-white flex items-center justify-center transition disabled:opacity-50 shadow-xs"
           >
             <Send className="w-4 h-4" />
           </button>

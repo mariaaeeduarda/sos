@@ -42,6 +42,7 @@ export interface SupportCenter {
   hours: string;
   lat: number;
   lng: number;
+  isOpen24h?: boolean;
   notes?: string;
 }
 
@@ -63,63 +64,7 @@ export interface AppCustomization {
   name: string;
   subtitle: string;
   icon: AppIconType;
-}
-
-export type UserStatus = 'active' | 'blocked' | 'pending';
-export type UserRole = 'superadmin' | 'admin' | 'user';
-
-export interface UserPermissions {
-  canViewUsers: boolean;
-  canCreateUsers: boolean;
-  canEditUsers: boolean;
-  canBlockUsers: boolean;
-  canDeleteUsers: boolean;
-  canManageRoles: boolean;
-  canManagePermissions: boolean;
-  canViewLogs: boolean;
-  canExportData: boolean;
-}
-
-export interface AppUser {
-  id: string;
-  name: string;
-  email: string;
-  phone?: string;
-  phoneNumber?: string;
-  formattedPhone?: string;
-  photoURL?: string;
-  createdAt: string;
-  lastLoginAt: string;
-  status: UserStatus;
-  role: UserRole;
-  permissions: UserPermissions;
-  isVerified: boolean;
-  blockedReason?: string;
-  notes?: string;
-  authProvider?: string;
-}
-
-export interface AuditLog {
-  id: string;
-  actorId: string;
-  actorName: string;
-  actorEmail: string;
-  action:
-    | 'LOGIN'
-    | 'LOGOUT'
-    | 'CREATE_USER'
-    | 'UPDATE_USER'
-    | 'BLOCK_USER'
-    | 'UNBLOCK_USER'
-    | 'DELETE_USER'
-    | 'UPDATE_PERMISSIONS'
-    | 'UPDATE_ROLE'
-    | 'SOS_TRIGGERED';
-  targetUserId?: string;
-  targetUserName?: string;
-  details: string;
-  timestamp: string;
-  metadata?: Record<string, any>;
+  unlockPin?: string;
 }
 
 export interface CheckInRecord {
