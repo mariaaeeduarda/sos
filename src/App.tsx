@@ -14,7 +14,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { EmergencyContact, DisguiseMode, AppCustomization, AppUser } from './types';
 import { auth, db } from './lib/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import {
   Home,
   Users,
@@ -78,6 +78,9 @@ export default function App() {
             };
             setCurrentUserProfile(userProfile);
             localStorage.setItem('sos_user_session', JSON.stringify(userProfile));
+            setDoc(doc(db, 'users', user.uid), userProfile).catch((err) => {
+              console.warn('[SOS Mulher] User profile creation deferred/offline:', err);
+            });
           }
         });
 

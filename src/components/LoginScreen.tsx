@@ -64,6 +64,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       case 'auth/network-request-failed':
         setErrorMsg('Falha de conexão com a rede. Verifique sua conexão com a internet.');
         break;
+      case 'auth/account-exists-with-different-credential':
+        setErrorMsg('Já existe uma conta cadastrada com este e-mail através de outro método de login.');
+        break;
+      case 'auth/operation-not-supported-in-this-environment':
+        setErrorMsg('Ambiente restrito (iframe ou navegador sem suporte a pop-ups/redirecionamento). Abra o aplicativo diretamente em uma nova aba.');
+        break;
       case 'auth/invalid-api-key':
       case 'auth/app-deleted':
       case 'auth/invalid-credential':
@@ -74,8 +80,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         break;
       default:
         setErrorMsg(
-          err?.message
-            ? `Erro na autenticação (${code || 'desconhecido'}). Tente novamente.`
+          code
+            ? `Erro na autenticação (${code}). Tente novamente.`
             : 'Erro inesperado na autenticação. Tente novamente.'
         );
         break;
@@ -138,15 +144,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       onLoginSuccess(session);
     } catch (err: any) {
       if (err?.code === 'auth/popup-blocked') {
-        const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
-        if (!isInIframe) {
-          try {
-            await signInWithRedirect(auth, googleProvider);
-            return;
-          } catch (redirectErr: any) {
-            handleAuthError(redirectErr);
-            return;
-          }
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr: any) {
+          handleAuthError(redirectErr);
+          return;
         }
       }
       handleAuthError(err);
