@@ -114,14 +114,14 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   // 1. CALCULATOR MODE
   if (mode === 'CALCULATOR') {
     return (
-      <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between p-4 max-w-md mx-auto select-none">
+      <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto select-none">
         {/* Top hidden header with subtle restore option */}
-        <div className="flex justify-between items-center pt-2 px-2">
+        <div className="flex justify-between items-center pt-1 px-2">
           <span className="text-xs font-mono text-slate-600">Calculadora Padrão</span>
           <button
             onClick={onExitDisguise}
             title="Voltar ao App"
-            className="p-1.5 text-slate-700 hover:text-slate-400 rounded-full transition opacity-40 hover:opacity-100"
+            className="p-2 text-slate-700 hover:text-slate-400 rounded-full transition opacity-40 hover:opacity-100 min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
           >
             <Lock className="w-4 h-4" />
           </button>
@@ -244,7 +244,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   // 2. RECIPES MODE
   if (mode === 'RECIPES') {
     return (
-      <div className="min-h-[100dvh] bg-[#fdfbf7] text-stone-800 flex flex-col max-w-md mx-auto font-sans p-4">
+      <div className="min-h-[100dvh] bg-[#fdfbf7] text-stone-800 flex flex-col max-w-md mx-auto font-sans p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))]">
         <header className="flex justify-between items-center border-b border-amber-200 pb-3 mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 font-bold">
@@ -345,7 +345,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   // 3. WEATHER MODE
   if (mode === 'WEATHER') {
     return (
-      <div className="min-h-[100dvh] bg-gradient-to-b from-sky-500 to-blue-700 text-white flex flex-col p-5 max-w-md mx-auto">
+      <div className="min-h-[100dvh] bg-gradient-to-b from-sky-500 to-blue-700 text-white flex flex-col p-5 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto">
         <div className="flex justify-between items-center pt-2">
           <div className="flex items-center gap-1.5 text-xs text-sky-100 font-medium">
             <Cloud className="w-4 h-4" /> Previsão do Tempo
@@ -409,7 +409,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
 
   // 4. NOTES MODE (FALLBACK)
   return (
-    <div className="min-h-[100dvh] bg-[#f8fafc] text-slate-800 flex flex-col p-4 max-w-md mx-auto font-sans">
+    <div className="min-h-[100dvh] bg-[#f8fafc] text-slate-800 flex flex-col p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto font-sans">
       <header className="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">

@@ -57,7 +57,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setLoading(true);
     setErrorMsg('');
     try {
-      const result = await signInAnonymously(auth);
+      let uid = '';
+      try {
+        const result = await signInAnonymously(auth);
+        uid = result.user.uid;
+      } catch (authErr) {
+        console.warn('Anonymous auth failed, using local offline session.', authErr);
+        uid = 'local_guest_' + Math.random().toString(36).substring(2, 15);
+      }
       
       const encoder = new TextEncoder();
       const data = encoder.encode(pin.trim() || '190');
@@ -66,10 +73,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       const hashedPin = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 
       const session = {
-        uid: result.user.uid,
+        id: uid,
+        uid: uid,
         name: name.trim() || 'Usuária Segura',
+        email: 'guest@local.app',
         pin: hashedPin, // APENAS O HASH É ARMAZENADO
         isGuest: true,
+        role: 'user', // add default role
+        status: 'active' // add default status
       };
       localStorage.setItem('sos_user_session', JSON.stringify(session));
       onLoginSuccess(session);

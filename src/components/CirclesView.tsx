@@ -178,13 +178,15 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                 <div className="flex items-center gap-1">
                   <button
                     onClick={() => openEdit(contact)}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl"
+                    className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
+                    title="Editar"
                   >
                     <Edit2 className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => handleDelete(contact.id)}
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl"
+                    className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
+                    title="Excluir"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -200,14 +202,14 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                 <div className="flex items-center gap-1.5">
                   <a
                     href={`tel:${contact.phone.replace(/\D/g, '')}`}
-                    className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl"
+                    className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl min-w-[40px] min-h-[40px] flex items-center justify-center touch-manipulation active:scale-95"
                     title="Ligar"
                   >
                     <Phone className="w-3.5 h-3.5" />
                   </a>
                   <button
                     onClick={() => handleTestWhatsApp(contact)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1.5 shadow-xs"
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 shadow-xs min-h-[40px] touch-manipulation active:scale-95"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
                     <span>WhatsApp</span>
@@ -221,15 +223,15 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
 
       {/* Add / Edit Modal */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-3xl p-5 max-w-sm w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-sm text-slate-900">
                 {editingContact ? 'Editar Contato' : 'Novo Contato de Confiança'}
               </h3>
               <button
                 onClick={() => setShowAddModal(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -246,7 +248,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ex: Ana Silva"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#701a75]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-[16px] sm:text-xs focus:outline-none focus:border-[#701a75]"
                 />
               </div>
 
@@ -260,7 +262,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="(11) 98765-4321"
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#701a75]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-[16px] sm:text-xs focus:outline-none focus:border-[#701a75]"
                 />
               </div>
 
@@ -271,7 +273,7 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                 <select
                   value={relationship}
                   onChange={(e) => setRelationship(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#701a75]"
+                  className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-3.5 py-3 text-[16px] sm:text-xs focus:outline-none focus:border-[#701a75]"
                 >
                   <option value="Amiga(o)">Amiga(o)</option>
                   <option value="Mãe / Pai">Mãe / Pai</option>
@@ -299,13 +301,13 @@ export const CirclesView: React.FC<CirclesViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="flex-1 bg-slate-100 text-slate-700 font-bold py-2.5 rounded-2xl text-xs"
+                  className="flex-1 bg-slate-100 text-slate-700 font-bold py-3 rounded-2xl text-xs min-h-[44px] touch-manipulation active:scale-95"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-[#701a75] hover:bg-[#58135c] text-white font-bold py-2.5 rounded-2xl text-xs shadow-md"
+                  className="flex-1 bg-[#701a75] hover:bg-[#58135c] text-white font-bold py-3 rounded-2xl text-xs shadow-md min-h-[44px] touch-manipulation active:scale-95"
                 >
                   Salvar
                 </button>

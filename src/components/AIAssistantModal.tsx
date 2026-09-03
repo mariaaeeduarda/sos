@@ -112,8 +112,8 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-      <div className="bg-white rounded-3xl max-w-md w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-pink-100">
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+      <div className="bg-white rounded-3xl max-w-md w-full h-[90dvh] sm:h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-pink-100 pb-[env(safe-area-inset-bottom,0px)]">
         {/* Header */}
         <div className="bg-gradient-to-r from-[#701a75] to-[#9d174d] text-white p-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -131,7 +131,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 text-pink-200 hover:text-white rounded-xl transition"
+            className="p-2 text-pink-200 hover:text-white rounded-xl transition min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
           >
             <X className="w-5 h-5" />
           </button>
@@ -193,7 +193,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
         </div>
 
         {/* Quick Question Chips */}
-        <div className="p-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+        <div className="p-2.5 bg-white border-t border-slate-100 flex gap-2 overflow-x-auto no-scrollbar text-xs overscroll-x-contain">
           {[
             'Como pedir medida protetiva?',
             'O agressor não sai de casa, o que fazer?',
@@ -203,7 +203,7 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
             <button
               key={chip}
               onClick={() => handleSendMessage(chip)}
-              className="bg-slate-100 hover:bg-pink-50 text-slate-700 hover:text-[#701a75] px-2.5 py-1 rounded-full whitespace-nowrap font-medium transition"
+              className="bg-slate-100 hover:bg-pink-50 text-slate-700 hover:text-[#701a75] px-3 py-1.5 rounded-full whitespace-nowrap font-medium transition min-h-[34px] touch-manipulation active:scale-95 text-xs flex items-center justify-center shrink-0"
             >
               {chip}
             </button>
@@ -218,14 +218,15 @@ export const AIAssistantModal: React.FC<AIAssistantModalProps> = ({
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
             placeholder="Digite sua dúvida confidencial..."
-            className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5 text-xs focus:outline-none focus:border-[#701a75]"
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-[16px] sm:text-xs focus:outline-none focus:border-[#701a75]"
           />
           <button
             onClick={() => handleSendMessage()}
             disabled={!inputText.trim() || loading}
-            className="w-10 h-10 rounded-2xl bg-[#701a75] hover:bg-[#58135c] text-white flex items-center justify-center transition disabled:opacity-50 shadow-xs"
+            className="w-11 h-11 rounded-2xl bg-[#701a75] hover:bg-[#58135c] text-white flex items-center justify-center transition disabled:opacity-50 shadow-xs touch-manipulation active:scale-95 shrink-0"
+            title="Enviar"
           >
-            <Send className="w-4 h-4" />
+            <Send className="w-5 h-5" />
           </button>
         </div>
       </div>

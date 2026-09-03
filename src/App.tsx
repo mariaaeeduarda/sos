@@ -5,7 +5,7 @@ import { HomeSafetyHub } from './components/HomeSafetyHub';
 import { CirclesView } from './components/CirclesView';
 import { PanicButtonSection } from './components/PanicButtonSection';
 import { EmergencyCalls } from './components/EmergencyCalls';
-import { SupportLocator } from './components/SupportLocator';
+import { DelegaciasView } from './components/DelegaciasView';
 import { RightsAndGuides } from './components/RightsAndGuides';
 import { ContactsManager } from './components/ContactsManager';
 import { AIAssistantModal } from './components/AIAssistantModal';
@@ -31,12 +31,13 @@ import {
   Flame,
   ShieldAlert,
   ShieldCheck,
-  Activity
+  Activity,
+  Building2
 } from 'lucide-react';
 
 const LOCAL_STORAGE_CUSTOMIZATION_KEY = 'sos_mulher_custom_app_config';
 
-export type MainTabType = 'HOME' | 'CIRCLES' | 'SAFEMAP' | 'SOS' | 'SETTINGS';
+export type MainTabType = 'HOME' | 'CIRCLES' | 'DELEGACIAS' | 'SAFEMAP' | 'SOS' | 'SETTINGS';
 
 export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
@@ -67,9 +68,16 @@ export default function App() {
         setAuthLoading(false);
         return () => unsubDoc();
       } else {
-        // Logged out
-        localStorage.removeItem('sos_user_session');
-        setCurrentUserProfile(null);
+        // Only clear session if it's NOT a local guest session
+        const savedStr = localStorage.getItem('sos_user_session');
+        let isGuest = false;
+        if (savedStr) {
+          try { isGuest = JSON.parse(savedStr).isGuest; } catch(e){}
+        }
+        if (!isGuest) {
+          localStorage.removeItem('sos_user_session');
+          setCurrentUserProfile(null);
+        }
         setAuthLoading(false);
       }
     });
@@ -240,10 +248,10 @@ export default function App() {
       <main
         className={`w-full flex-1 overflow-y-auto ${
           activeTab === 'HOME'
-            ? 'p-0 pb-[70px] flex flex-col'
+            ? 'p-0 pb-[calc(88px+env(safe-area-inset-bottom,16px))] flex flex-col'
             : activeTab === 'CIRCLES'
-            ? 'max-w-md sm:max-w-xl mx-auto px-4 sm:px-6 pt-4 pb-[85px]'
-            : 'max-w-md sm:max-w-2xl mx-auto px-4 sm:px-6 pt-4 pb-[85px] space-y-4'
+            ? 'max-w-md sm:max-w-xl mx-auto px-4 sm:px-6 pt-3 pb-[calc(92px+env(safe-area-inset-bottom,16px))]'
+            : 'max-w-md sm:max-w-2xl mx-auto px-4 sm:px-6 pt-3 pb-[calc(92px+env(safe-area-inset-bottom,16px))] space-y-4'
         }`}
       >
         {/* TAB 0: HOME / INÍCIO */}
@@ -270,12 +278,9 @@ export default function App() {
           />
         )}
 
-        {/* TAB 2: LISTA DE CONTATOS DE EMERGÊNCIA */}
-        {activeTab === 'SAFEMAP' && (
-          <div className="space-y-4">
-            <SupportLocator />
-            <EmergencyCalls />
-          </div>
+        {/* TAB 2: DELEGACIAS DA MULHER (DEDICADA E DESPOLUÍDA) */}
+        {(activeTab === 'DELEGACIAS' || activeTab === 'SAFEMAP') && (
+          <DelegaciasView />
         )}
 
         {/* TAB 3: SOS (BOTÃO DE PÂNICO E ACIONAMENTO IMEDIATO) */}
@@ -376,6 +381,11 @@ export default function App() {
               </button>
             </div>
 
+            {/* Telefones Oficiais de Emergência */}
+            <div className="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-xs">
+              <EmergencyCalls />
+            </div>
+
             {/* Guides & Laws */}
             <RightsAndGuides onOpenAi={openAiWithTopic} />
 
@@ -397,12 +407,15 @@ export default function App() {
       </main>
 
       {/* BOTTOM NAVIGATION BAR */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] px-2.5 shadow-lg">
+      <nav
+        aria-label="Navegação Principal"
+        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 pt-1 pb-[max(0.625rem,env(safe-area-inset-bottom,10px))] px-2 shadow-lg select-none"
+      >
         <div className="max-w-md sm:max-w-xl mx-auto flex items-center justify-between">
           {/* 1. Home */}
           <button
             onClick={() => setActiveTab('HOME')}
-            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+            className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1 transition-all touch-manipulation active:scale-95 ${
               activeTab === 'HOME'
                 ? 'text-[#701a75] font-bold'
                 : 'text-slate-500 hover:text-slate-800'
@@ -421,7 +434,7 @@ export default function App() {
           {/* 2. Circles */}
           <button
             onClick={() => setActiveTab('CIRCLES')}
-            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+            className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1 transition-all touch-manipulation active:scale-95 ${
               activeTab === 'CIRCLES'
                 ? 'text-[#701a75] font-bold'
                 : 'text-slate-500 hover:text-slate-800'
@@ -441,7 +454,7 @@ export default function App() {
           <div className="flex-1 flex flex-col items-center justify-center -mt-5 relative z-10">
             <button
               onClick={() => setActiveTab('SOS')}
-              className={`relative group flex flex-col items-center focus:outline-hidden transition active:scale-95`}
+              className="relative group flex flex-col items-center focus:outline-hidden transition active:scale-90 touch-manipulation min-w-[56px] min-h-[56px]"
               title="Botão de Pânico SOS"
             >
               <span className="animate-ping absolute inline-flex h-13 w-13 rounded-full bg-rose-400 opacity-30"></span>
@@ -460,32 +473,32 @@ export default function App() {
             </button>
           </div>
 
-          {/* 4. Emergência */}
+          {/* 4. Delegacias */}
           <button
-            onClick={() => setActiveTab('SAFEMAP')}
-            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
-              activeTab === 'SAFEMAP'
+            onClick={() => setActiveTab('DELEGACIAS')}
+            className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1 transition-all touch-manipulation active:scale-95 ${
+              activeTab === 'DELEGACIAS' || activeTab === 'SAFEMAP'
                 ? 'text-[#701a75] font-bold'
                 : 'text-slate-500 hover:text-slate-800'
             }`}
-            title="Lista de Contatos de Emergência"
+            title="Delegacias da Mulher (DEAM/DDM)"
           >
             <div
               className={`flex items-center justify-center px-3 py-1 rounded-full transition ${
-                activeTab === 'SAFEMAP' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
+                activeTab === 'DELEGACIAS' || activeTab === 'SAFEMAP' ? 'bg-[#fbcfe8] text-[#701a75]' : ''
               }`}
             >
-              <PhoneCall className="w-5 h-5" />
+              <Building2 className="w-5 h-5" />
             </div>
             <span className="text-[10px] mt-0.5 tracking-tight font-medium truncate max-w-full">
-              Emergência
+              Delegacias
             </span>
           </button>
 
           {/* 5. Settings */}
           <button
             onClick={() => setActiveTab('SETTINGS')}
-            className={`flex-1 flex flex-col items-center justify-center py-1 transition ${
+            className={`flex-1 min-h-[48px] flex flex-col items-center justify-center py-1 transition-all touch-manipulation active:scale-95 ${
               activeTab === 'SETTINGS'
                 ? 'text-[#701a75] font-bold'
                 : 'text-slate-500 hover:text-slate-800'
@@ -501,11 +514,11 @@ export default function App() {
             <span className="text-[10px] mt-0.5 tracking-tight font-medium">Ajustes</span>
           </button>
         </div>
-      </div>
+      </nav>
 
       {/* Contacts Modal */}
       {showContactsModal && (
-        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
           <div className="w-full max-w-lg">
             <ContactsManager
               contacts={contacts}
@@ -518,20 +531,24 @@ export default function App() {
 
       {/* AI Assistant Modal */}
       {showAiModal && (
-        <AIAssistantModal
-          onClose={() => setShowAiModal(false)}
-          initialTopic={aiInitialTopic}
-        />
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <AIAssistantModal
+            onClose={() => setShowAiModal(false)}
+            initialTopic={aiInitialTopic}
+          />
+        </div>
       )}
 
       {/* App Customizer Modal */}
       {showCustomizerModal && (
-        <AppCustomizerModal
-          customization={appCustomization}
-          onSaveCustomization={handleSaveCustomization}
-          onLogout={handleLogout}
-          onClose={() => setShowCustomizerModal(false)}
-        />
+        <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <AppCustomizerModal
+            customization={appCustomization}
+            onSaveCustomization={handleSaveCustomization}
+            onLogout={handleLogout}
+            onClose={() => setShowCustomizerModal(false)}
+          />
+        </div>
       )}
     </div>
   );

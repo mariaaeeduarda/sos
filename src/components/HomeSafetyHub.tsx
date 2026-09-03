@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   EmergencyContact,
   DisguiseMode,
@@ -8,7 +8,8 @@ import {
 } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { useDeviceBattery } from '../hooks/useDeviceBattery';
-import { SUPPORT_CENTERS_DATA } from '../data/supportData';
+import { getAllSupportCenters } from '../services/supportCentersService';
+import { ExactLocationModal } from './ExactLocationModal';
 import {
   Shield,
   ShieldAlert,
@@ -32,7 +33,8 @@ import {
   Play,
   Check,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  RefreshCw
 } from 'lucide-react';
 
 interface HomeSafetyHubProps {
@@ -67,12 +69,48 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
 
   const [showCheckInModal, setShowCheckInModal] = useState(false);
   const [showNotificationsModal, setShowNotificationsModal] = useState(false);
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [selectedDestination, setSelectedDestination] = useState('Casa 🏠');
   const [journeyMinutes, setJourneyMinutes] = useState(20);
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
 
-  // Quick Nearest Center calculation
-  const nearestPlace = SUPPORT_CENTERS_DATA[0];
+  // Quick Nearest Center calculation (Specifically DEAM - Delegacia)
+  const nearestPlace = useMemo(() => {
+    const allCenters = getAllSupportCenters();
+    const delegacias = allCenters.filter(
+      (c) => c.category === 'DEAM' && c.id !== 'deam-online-nacional'
+    );
+    const fallback = delegacias.length > 0 ? delegacias[0] : allCenters[0];
+
+    if (!location.lat || !location.lng) return fallback;
+    
+    // Haversine distance calculator in KM
+    const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLon / 2) *
+          Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    };
+
+    let closest = fallback;
+    let minDistance = Infinity;
+
+    for (const center of delegacias) {
+      const dist = getDistanceKm(location.lat, location.lng, center.lat, center.lng);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closest = { ...center, distance: dist }; // Optional: pass distance if you want to render it
+      }
+    }
+    return closest;
+  }, [location.lat, location.lng]);
 
   useEffect(() => {
     let interval: any = null;
@@ -116,31 +154,94 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-4">
-      {/* 1. TOP STATUS PILL BAR */}
-      <div className="bg-white/90 backdrop-blur-md rounded-2xl p-3 border border-pink-100 shadow-xs flex items-center justify-between text-xs">
-        <div className="flex items-center gap-2">
-          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></div>
-          <span className="font-bold text-slate-800">Proteção Ativa</span>
-          <span className="text-slate-400">•</span>
-          <span className="text-slate-500 truncate max-w-[120px] xs:max-w-[170px]">
-            {location.address || 'GPS Sincronizado'}
-          </span>
-        </div>
+    <div className="space-y-4 pb-4 px-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] max-w-md sm:max-w-2xl mx-auto w-full">
+      {/* 1. TOP GPS & STATUS HUB */}
+      <div className="bg-white/95 backdrop-blur-md rounded-3xl p-3 sm:p-3.5 border border-pink-100 shadow-sm space-y-2.5">
+        {/* Top Status Indicators Row */}
+        <div className="flex items-center justify-between text-xs gap-2">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 font-extrabold px-2.5 py-1 rounded-full border border-emerald-200 shrink-0">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="text-[11px]">Proteção Ativa</span>
+            </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1 text-slate-600 font-semibold" title="Nível de Bateria">
-            <Battery className="w-4 h-4 text-emerald-600" />
-            <span>{battery.level}%</span>
+            <div className="flex items-center gap-1 text-[10px] font-black uppercase text-purple-700 bg-purple-50 px-2.5 py-1 rounded-full border border-purple-200 shrink-0">
+              <Navigation className="w-3 h-3 text-[#701a75]" />
+              <span>GPS Exato {location.accuracy !== null ? `(±${location.accuracy}m)` : ''}</span>
+            </div>
           </div>
 
-          <button
-            onClick={() => setShowNotificationsModal(true)}
-            className="relative p-1 text-slate-500 hover:text-slate-800 rounded-lg"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-0 right-0 w-2 h-2 bg-pink-600 rounded-full"></span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 text-slate-600 font-bold bg-slate-50 px-2 py-1 rounded-xl border border-slate-200/80" title="Nível de Bateria">
+              <Battery className="w-3.5 h-3.5 text-emerald-600" />
+              <span className="text-[11px]">{battery.level}%</span>
+            </div>
+
+            <button
+              onClick={() => location.refresh()}
+              disabled={location.loading}
+              className="p-1.5 text-slate-500 hover:text-[#701a75] hover:bg-purple-50 rounded-xl transition active:scale-95 touch-manipulation min-w-[34px] min-h-[34px] flex items-center justify-center border border-transparent hover:border-purple-200"
+              title="Recalibrar sinal de GPS agora"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${location.loading ? 'animate-spin text-[#701a75]' : ''}`} />
+            </button>
+
+            <button
+              onClick={() => setShowNotificationsModal(true)}
+              className="relative p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-xl touch-manipulation min-w-[34px] min-h-[34px] flex items-center justify-center"
+              title="Avisos e Segurança"
+            >
+              <Bell className="w-4 h-4" />
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-pink-600 rounded-full"></span>
+            </button>
+          </div>
+        </div>
+
+        {/* Prominent Exact Location Row (Tappable for full inspection modal) */}
+        <div
+          onClick={() => setShowLocationModal(true)}
+          className="bg-gradient-to-r from-purple-50/90 via-pink-50/50 to-purple-50/40 hover:from-purple-100/90 hover:to-pink-100/70 border border-purple-200/70 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between gap-2.5 cursor-pointer transition active:scale-[0.99] touch-manipulation group shadow-2xs"
+          title="Toque para ver endereço completo, coordenadas e rotas"
+        >
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#701a75] to-[#9d174d] text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition">
+              <MapPin className="w-4.5 h-4.5" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#701a75]">
+                  Localização Exata
+                </span>
+                {location.loading && (
+                  <span className="text-[10px] font-bold text-purple-600 animate-pulse">
+                    (sincronizando satélites...)
+                  </span>
+                )}
+              </div>
+
+              {/* Exact Street & Number or Full Address without aggressive truncation */}
+              <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug break-words">
+                {location.street
+                  ? `${location.street}${location.number ? `, nº ${location.number}` : ''}`
+                  : location.address || 'Detectando localização exata...'}
+              </h4>
+
+              {/* Neighborhood, City - State and real-time coordinates */}
+              <p className="text-[11px] text-slate-600 leading-tight truncate mt-0.5 font-medium">
+                {location.neighborhood ? `${location.neighborhood} • ` : ''}
+                {location.city ? `${location.city}${location.state ? ` - ${location.state}` : ''}` : ''}
+                {location.lat && location.lng
+                  ? ` • ${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
+                  : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 text-[#701a75] font-bold text-xs shrink-0 pl-1">
+            <span className="text-[11px] font-extrabold hidden xs:inline">Ver Exata</span>
+            <ChevronRight className="w-4 h-4 text-[#701a75] group-hover:translate-x-0.5 transition" />
+          </div>
         </div>
       </div>
 
@@ -170,18 +271,18 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
             <button
               onClick={onTriggerPanic}
               id="panic-main-btn"
-              className="bg-white text-rose-700 font-black py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md hover:bg-pink-50 active:scale-95 transition"
+              className="bg-white text-rose-700 font-black py-3 px-3 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-md hover:bg-pink-50 active:scale-95 transition touch-manipulation min-h-[48px]"
             >
-              <AlertTriangle className="w-4 h-4 text-rose-600" />
-              <span>BOTÃO DE PÂNICO</span>
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span className="truncate">BOTÃO DE PÂNICO</span>
             </button>
 
             <button
               onClick={() => onNavigateTab('SOS')}
-              className="bg-black/25 hover:bg-black/35 text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 border border-white/20 active:scale-95 transition"
+              className="bg-black/25 hover:bg-black/35 text-white font-bold py-3 px-3 rounded-2xl text-xs flex items-center justify-center gap-2 border border-white/20 active:scale-95 transition touch-manipulation min-h-[48px]"
             >
-              <PhoneCall className="w-4 h-4" />
-              <span>Ligar 190 / 180</span>
+              <PhoneCall className="w-4 h-4 shrink-0" />
+              <span className="truncate">Ligar 190 / 180</span>
             </button>
           </div>
         </div>
@@ -309,14 +410,14 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
           <div className="flex items-center gap-1.5">
             <MapPin className="w-4 h-4 text-[#701a75]" />
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-              Ponto de Apoio Mais Próximo
+              Delegacia Mais Próxima
             </h3>
           </div>
           <button
-            onClick={() => onNavigateTab('SAFEMAP')}
+            onClick={() => onNavigateTab('DELEGACIAS')}
             className="text-[11px] font-bold text-[#701a75] hover:underline"
           >
-            Ver Mapa Completo →
+            Ver Delegacias →
           </button>
         </div>
 
@@ -331,18 +432,27 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
               </h4>
               <p className="text-[11px] text-slate-500 mt-0.5">{nearestPlace.address}, {nearestPlace.city}</p>
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-              24 Horas
-            </span>
+            <div className="flex flex-col items-end gap-1">
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                24 Horas
+              </span>
+              {nearestPlace.distance !== undefined && nearestPlace.distance !== null && (
+                <span className="text-[10px] font-bold text-[#701a75] bg-purple-100 px-2 py-0.5 rounded-full border border-purple-200 whitespace-nowrap">
+                  {nearestPlace.distance < 1
+                    ? `${Math.round(nearestPlace.distance * 1000)}m`
+                    : `${nearestPlace.distance.toFixed(1)} km`}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <a
               href={`tel:${nearestPlace.phone.replace(/\D/g, '')}`}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-xs"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 touch-manipulation min-h-[44px]"
             >
-              <Phone className="w-3.5 h-3.5" />
-              <span>Ligar {nearestPlace.phone}</span>
+              <Phone className="w-4 h-4 shrink-0" />
+              <span className="truncate">Ligar {nearestPlace.phone}</span>
             </a>
             <a
               href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -350,10 +460,10 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
               )}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5"
+              className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 touch-manipulation min-h-[44px]"
             >
-              <Navigation className="w-3.5 h-3.5 text-[#701a75]" />
-              <span>Traçar Rota</span>
+              <Navigation className="w-4 h-4 text-[#701a75] shrink-0" />
+              <span className="truncate">Traçar Rota</span>
             </a>
           </div>
         </div>
@@ -500,6 +610,13 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
           </div>
         </div>
       )}
+
+      {/* 9. EXACT LOCATION MODAL */}
+      <ExactLocationModal
+        isOpen={showLocationModal}
+        onClose={() => setShowLocationModal(false)}
+        location={location}
+      />
     </div>
   );
 };

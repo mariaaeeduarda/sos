@@ -7,6 +7,7 @@ export interface AppUser {
   name?: string;
   role: 'superadmin' | 'admin' | 'user';
   status: 'active' | 'blocked';
+  isGuest?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -55,6 +56,10 @@ export interface SupportCenter {
   lng: number;
   isOpen24h?: boolean;
   notes?: string;
+  distance?: number;
+  isUserCustom?: boolean;
+  onlineSource?: string;
+  officialUrl?: string;
 }
 
 export interface LegalGuideItem {
