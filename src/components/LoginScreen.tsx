@@ -1,7 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AppCustomization } from '../types';
 import { auth, googleProvider } from '../lib/firebase';
-import { signInWithPopup, signInAnonymously } from 'firebase/auth';
+import { 
+  signInWithPopup, 
+  signInWithRedirect, 
+  getRedirectResult, 
+  signInAnonymously 
+} from 'firebase/auth';
 import {
   Shield,
   Heart,
@@ -30,23 +35,121 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const handleAuthError = (err: any) => {
+    const code = err?.code || '';
+    // Log safe diagnostic code without exposing credentials, keys or tokens
+    console.error('[SOS Mulher Auth Diagnostic] Error code:', code);
+
+    switch (code) {
+      case 'auth/popup-blocked':
+        setErrorMsg(
+          'Janela pop-up bloqueada pelo navegador. Permita pop-ups para este site ou abra o aplicativo em uma nova aba.'
+        );
+        break;
+      case 'auth/popup-closed-by-user':
+        setErrorMsg('Janela de login fechada antes da conclusão da autenticação.');
+        break;
+      case 'auth/cancelled-popup-request':
+        setErrorMsg('Tentativa anterior cancelada. Por favor, clique novamente para entrar.');
+        break;
+      case 'auth/unauthorized-domain':
+        const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+        setErrorMsg(
+          `Domínio não autorizado no Firebase (${currentHost}). Adicione este domínio no Firebase Console (Authentication > Configurações > Domínios Autorizados).`
+        );
+        break;
+      case 'auth/operation-not-allowed':
+        setErrorMsg('Provedor Google desativado no Firebase Authentication. Ative o provedor Google no Firebase Console.');
+        break;
+      case 'auth/network-request-failed':
+        setErrorMsg('Falha de conexão com a rede. Verifique sua conexão com a internet.');
+        break;
+      case 'auth/invalid-api-key':
+      case 'auth/app-deleted':
+      case 'auth/invalid-credential':
+        setErrorMsg('Erro de configuração do Firebase Authentication. Verifique as credenciais do projeto.');
+        break;
+      case 'auth/user-disabled':
+        setErrorMsg('Esta conta foi desativada pelo administrador.');
+        break;
+      default:
+        setErrorMsg(
+          err?.message
+            ? `Erro na autenticação (${code || 'desconhecido'}). Tente novamente.`
+            : 'Erro inesperado na autenticação. Tente novamente.'
+        );
+        break;
+    }
+  };
+
+  // Process redirect result if page returned from Google redirect flow
+  useEffect(() => {
+    let isMounted = true;
+    getRedirectResult(auth)
+      .then((result) => {
+        if (result && isMounted) {
+          const isSuper =
+            result.user.email === 'maria190505d@gmail.com' ||
+            result.user.email === 'maria190505ef@gmail.com';
+          const session = {
+            id: result.user.uid,
+            uid: result.user.uid,
+            name: result.user.displayName || 'Usuária Protegida',
+            email: result.user.email || '',
+            photoURL: result.user.photoURL,
+            role: isSuper ? 'superadmin' : 'user',
+            status: 'active',
+            isGuest: false,
+          };
+          localStorage.setItem('sos_user_session', JSON.stringify(session));
+          onLoginSuccess(session);
+        }
+      })
+      .catch((err: any) => {
+        if (isMounted) {
+          handleAuthError(err);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [onLoginSuccess]);
+
   const handleGoogleLogin = async () => {
     setLoading(true);
     setErrorMsg('');
     try {
       const result = await signInWithPopup(auth, googleProvider);
+      const isSuper =
+        result.user.email === 'maria190505d@gmail.com' ||
+        result.user.email === 'maria190505ef@gmail.com';
       const session = {
+        id: result.user.uid,
         uid: result.user.uid,
         name: result.user.displayName || 'Usuária Protegida',
-        email: result.user.email,
+        email: result.user.email || '',
         photoURL: result.user.photoURL,
+        role: isSuper ? 'superadmin' : 'user',
+        status: 'active',
         isGuest: false,
       };
       localStorage.setItem('sos_user_session', JSON.stringify(session));
       onLoginSuccess(session);
     } catch (err: any) {
-      console.warn("Google login fallback:", err);
-      setErrorMsg('Login cancelado ou bloqueado pelo navegador. Tente o Acesso Rápido.');
+      if (err?.code === 'auth/popup-blocked') {
+        const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
+        if (!isInIframe) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch (redirectErr: any) {
+            handleAuthError(redirectErr);
+            return;
+          }
+        }
+      }
+      handleAuthError(err);
     } finally {
       setLoading(false);
     }

@@ -62,6 +62,22 @@ export default function App() {
             const data = docSnap.data() as AppUser;
             setCurrentUserProfile(data);
             localStorage.setItem('sos_user_session', JSON.stringify(data));
+          } else {
+            const isSuper =
+              user.email === 'maria190505d@gmail.com' ||
+              user.email === 'maria190505ef@gmail.com';
+            const userProfile: AppUser = {
+              id: user.uid,
+              uid: user.uid,
+              name: user.displayName || 'Usuária Protegida',
+              email: user.email || '',
+              role: isSuper ? 'superadmin' : 'user',
+              status: 'active',
+              isGuest: false,
+              createdAt: new Date().toISOString(),
+            };
+            setCurrentUserProfile(userProfile);
+            localStorage.setItem('sos_user_session', JSON.stringify(userProfile));
           }
         });
 
