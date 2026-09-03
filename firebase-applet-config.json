@@ -1,12 +1,8 @@
 {
-  "projectId": "core-grid-0dw25",
-  "appId": "1:441832680379:web:e7c55000e4f8e63c6d729e",
-  "apiKey": "AIzaSyBPczhA6GSv-a0ft5G4dtVojF9_XRDdbak",
-  "authDomain": "core-grid-0dw25.firebaseapp.com",
-  "firestoreDatabaseId": "ai-studio-rededeproteomulh-76b6f1b0-ad7a-427f-bf40-0c802953bd17",
-  "storageBucket": "core-grid-0dw25.firebasestorage.app",
-  "messagingSenderId": "441832680379",
-  "measurementId": "",
-  "oAuthClientId": "441832680379-enqf7v54eaodoqi34f0tmletn6u9d796.apps.googleusercontent.com",
-  "recaptchaSiteKey": ""
+  "apiKey": "AIzaSyAfsmjVMnuWwIAuC4rhbdKXr9yDxhliVaI",
+  "authDomain": "sos-mulher-2e844.firebaseapp.com",
+  "projectId": "sos-mulher-2e844",
+  "storageBucket": "sos-mulher-2e844.appspot.com",
+  "messagingSenderId": "628897059247",
+  "appId": "1:628897059247:web:0465ac90edc2f9794df5a"
 }
