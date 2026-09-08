@@ -46,12 +46,12 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     stateName: 'Minas Gerais',
     region: 'Sudeste',
     policeName: 'Polícia Civil de Minas Gerais (PCMG)',
-    portalName: 'Delegacia Virtual MG — Violência Doméstica',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacao-fato/mg/violencia-domestica-familiar-mulher',
+    portalName: 'Delegacia Virtual de Minas Gerais (PCMG)',
+    url: 'https://delegaciavirtual.sids.mg.gov.br/',
     hasUrgentProtectiveMeasure: true,
-    protectiveMeasureNotes: 'Canal específico para comunicação de violência doméstica e solicitação de proteção.',
-    description: 'Plataforma oficial da PCMG integrada ao Sinesp com atendimento online 24h para todo o estado.',
-    emergencyPhone: '190 / 180',
+    protectiveMeasureNotes: 'Canal oficial da PCMG/SIDS para registro de ocorrências, violência doméstica e solicitação de proteção.',
+    description: 'Plataforma oficial da Polícia Civil de Minas Gerais (PCMG) para registro imediato de B.O. online e atendimento de violência doméstica.',
+    emergencyPhone: '190 / 180 / 197',
     centroid: { lat: -19.9167, lng: -43.9345 },
   },
   RS: {
@@ -98,8 +98,8 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     stateName: 'Bahia',
     region: 'Nordeste',
     policeName: 'Polícia Civil da Bahia (PCBA)',
-    portalName: 'Delegacia Digital Bahia (PCBA)',
-    url: 'https://delegaciadigital.sinesp.gov.br/portal/',
+    portalName: 'Delegacia Virtual da Bahia (PCBA)',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/ba/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Encaminhamento prioritário para as DEAMs do estado da Bahia.',
     description: 'Portal oficial da Polícia Civil baiana para registro ágil de ocorrências sem sair de casa.',
@@ -150,11 +150,11 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     stateName: 'Goiás',
     region: 'Centro-Oeste',
     policeName: 'Polícia Civil do Estado de Goiás (PCGO)',
-    portalName: 'Delegacia Virtual de Goiás (PCGO)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacao-fato/go/violencia-domestica-familiar-mulher',
+    portalName: 'RAI Virtual — Polícia Civil de Goiás',
+    url: 'https://raivirtual.ssp.go.gov.br/',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Comunicação de violência doméstica e familiar com encaminhamento imediato.',
-    description: 'Plataforma oficial da PCGO via Sinesp para acolhimento e registro rápido de ocorrências.',
+    description: 'Plataforma oficial da SSP/PCGO para acolhimento e registro rápido de ocorrências.',
     emergencyPhone: '190 / 180',
     centroid: { lat: -16.6869, lng: -49.2648 },
   },
@@ -203,7 +203,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Nordeste',
     policeName: 'Polícia Civil do Rio Grande do Norte (PCRN)',
     portalName: 'Delegacia Virtual do RN (PCRN)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/rn/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Registro oficial de violência doméstica pela plataforma Sinesp do Ministério da Justiça.',
     description: 'Ambiente oficial da PCRN para todo o estado do Rio Grande do Norte.',
@@ -216,7 +216,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Nordeste',
     policeName: 'Polícia Civil de Alagoas (PCAL)',
     portalName: 'Delegacia Virtual de Alagoas (PCAL)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/al/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Encaminhamento às delegacias especializadas da capital e interior.',
     description: 'Portal oficial para registro seguro de ocorrências e denúncias no estado de Alagoas.',
@@ -229,7 +229,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Nordeste',
     policeName: 'Polícia Civil de Sergipe (PCSE)',
     portalName: 'Delegacia Virtual de Sergipe (DAGV/PCSE)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/se/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Atendimento interligado ao Departamento de Atendimento a Grupos Vulneráveis (DAGV).',
     description: 'Canal oficial da Secretaria de Segurança de Sergipe para ocorrências 24h.',
@@ -242,7 +242,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Nordeste',
     policeName: 'Polícia Civil do Piauí (PCPI)',
     portalName: 'Delegacia Eletrônica do Piauí (PCPI)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/pi/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Acolhimento de ocorrências com direcionamento à rede de proteção à mulher.',
     description: 'Plataforma oficial da PCPI para agilizar a emissão de boletins de ocorrência pela internet.',
@@ -307,7 +307,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Norte',
     policeName: 'Polícia Civil de Rondônia (PCRO)',
     portalName: 'Delegacia Virtual de Rondônia (PCRO)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/ro/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Comunicação oficial e sigilosa de violência doméstica via Sinesp.',
     description: 'Portal oficial da PCRO para atendimento célere a vítimas de crimes em Rondônia.',
@@ -320,7 +320,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Norte',
     policeName: 'Polícia Civil do Estado do Acre (PCAC)',
     portalName: 'Delegacia Virtual do Acre (PCAC)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/ac/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Encaminhamento às delegacias especializadas e rede de apoio do Acre.',
     description: 'Sistema seguro de registro de ocorrências para os 22 municípios acreanos.',
@@ -333,7 +333,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Norte',
     policeName: 'Polícia Civil do Tocantins (PCTO)',
     portalName: 'Delegacia Virtual do Tocantins (PCTO)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/to/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Integração estadual com a rede de proteção e DEAMs do Tocantins.',
     description: 'Canal oficial da SSP/PCTO para comunicação de ocorrências online.',
@@ -346,7 +346,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Norte',
     policeName: 'Polícia Civil do Amapá (PCAP)',
     portalName: 'Delegacia Virtual do Amapá (DCCM / PCAP)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/ap/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Direcionamento prioritário à Delegacia de Crimes Contra a Mulher (DCCM).',
     description: 'Ambiente oficial da PCAP para registro seguro e rápido de ocorrências no Amapá.',
@@ -359,7 +359,7 @@ export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
     region: 'Norte',
     policeName: 'Polícia Civil de Roraima (PCRR)',
     portalName: 'Delegacia Virtual de Roraima (PCRR)',
-    url: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    url: 'https://delegaciavirtual.sinesp.gov.br/portal/comunicacaofato/rr/orientacoes',
     hasUrgentProtectiveMeasure: true,
     protectiveMeasureNotes: 'Suporte às vítimas e conexão com a DEAM Boa Vista e DEAMs do interior.',
     description: 'Plataforma oficial da PCRR para registro eletrônico de crimes e pedidos de auxílio.',
@@ -529,9 +529,23 @@ export function detectStateBoPortal(params?: {
     }
   }
 
-  // 3. Try matching city name to state or capital
+  // 3. Try matching city name to state, state suffix, or notable municipalities
   if (params?.city) {
     const rawCity = cleanString(params.city);
+
+    // 3a. Check if city contains explicit 2-letter state code (e.g. "Nova Serrana - MG", "Nova Serrana / MG", "Nova Serrana (MG)")
+    for (const uf of Object.keys(STATE_BO_PORTALS)) {
+      const ufRegex = new RegExp(`(?:\\b|[-_/,\\(\\s])${uf}(?:\\b|[-_/,\\)\\s]|$)`, 'i');
+      if (ufRegex.test(rawCity)) {
+        return {
+          portal: STATE_BO_PORTALS[uf],
+          detectedBy: 'city_name',
+          detectedUf: uf,
+        };
+      }
+    }
+
+    // 3b. Check full state name in city string
     for (const [fullName, uf] of Object.entries(STATE_NAMES_MAP)) {
       if (rawCity.includes(fullName)) {
         return {
@@ -540,6 +554,22 @@ export function detectStateBoPortal(params?: {
           detectedUf: uf,
         };
       }
+    }
+
+    // 3c. Specific prominent municipalities mentioned in requirements
+    if (rawCity.includes('NOVA SERRANA') || rawCity.includes('BELO HORIZONTE') || rawCity.includes('UBERLANDIA') || rawCity.includes('CONTAGEM') || rawCity.includes('JUIZ DE FORA') || rawCity.includes('BETIM')) {
+      return {
+        portal: STATE_BO_PORTALS['MG'],
+        detectedBy: 'city_name',
+        detectedUf: 'MG',
+      };
+    }
+    if (rawCity.includes('CAMPINAS') || rawCity.includes('GUARULHOS') || rawCity.includes('SANTOS') || rawCity.includes('SAO BERNARDO') || rawCity.includes('RIBEIRAO PRETO')) {
+      return {
+        portal: STATE_BO_PORTALS['SP'],
+        detectedBy: 'city_name',
+        detectedUf: 'SP',
+      };
     }
   }
 
