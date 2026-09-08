@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   MapPin,
   Send,
@@ -23,12 +23,17 @@ import {
   MessageCircle,
   ShieldAlert,
   ExternalLink,
-  MapPinned
+  MapPinned,
+  Navigation,
+  FileText,
+  ShieldCheck,
 } from 'lucide-react';
 import { EmergencyContact, PanicAlertLog } from '../types';
 import { useDeviceBattery } from '../hooks/useDeviceBattery';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { IncidentReportSection } from './IncidentReportSection';
+import { getNearestDelegacia } from '../services/supportCentersService';
+import { detectStateBoPortal } from '../data/onlineBoData';
 
 interface PanicButtonSectionProps {
   contacts: EmergencyContact[];
@@ -77,14 +82,30 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   const [quickAddError, setQuickAddError] = useState<string | null>(null);
   const [showQuickAddForm, setShowQuickAddForm] = useState(false);
 
-  // Quick Police Station Search State
+  // Quick Police Station Search State (manual fallback)
   const [stationSearchQuery, setStationSearchQuery] = useState('');
+  const [showManualStationSearch, setShowManualStationSearch] = useState(false);
 
   // Unified Device Location Hook (Single Authorization)
   const gpsLocationData = useDeviceLocation();
   const gpsError = gpsLocationData.error;
   const isLoadingGps = gpsLocationData.loading;
   const refreshLocation = gpsLocationData.refresh;
+
+  // Nearest physical DEAM calculated automatically from live GPS
+  const nearestStation = useMemo(() => {
+    return getNearestDelegacia(gpsLocationData.lat, gpsLocationData.lng);
+  }, [gpsLocationData.lat, gpsLocationData.lng]);
+
+  // Official State Online B.O. Portal automatically detected from device location
+  const stateBoPortal = useMemo(() => {
+    return detectStateBoPortal({
+      state: gpsLocationData.state,
+      city: gpsLocationData.city,
+      lat: gpsLocationData.lat,
+      lng: gpsLocationData.lng,
+    });
+  }, [gpsLocationData.state, gpsLocationData.city, gpsLocationData.lat, gpsLocationData.lng]);
   
   const gpsLocation = (gpsLocationData.lat !== null && gpsLocationData.lng !== null) 
     ? {
@@ -914,71 +935,156 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
         </div>
       )}
 
-      {/* 2. OPÇÃO DE PESQUISAR A DELEGACIA MAIS PRÓXIMA */}
+      {/* 2. DELEGACIA MAIS PRÓXIMA E B.O. ONLINE AUTOMÁTICOS POR LOCALIZAÇÃO */}
       {!activeAlert && (
-        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-700">
-              <Building2 className="w-5 h-5" />
+        <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-purple-600 to-[#701a75] flex items-center justify-center text-white shadow-sm shrink-0">
+                <Building2 className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h3 className="font-bold text-sm text-slate-900">
+                    Delegacia da Mulher (DEAM) Mais Próxima
+                  </h3>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                    GPS Automático
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500">
+                  Identificada automaticamente pela sua localização atual sem necessidade de digitação
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="font-semibold text-sm text-slate-900">
-                Pesquisar Delegacia Mais Próxima
-              </h3>
-              <p className="text-xs text-slate-500">
-                Encontre Delegacias Especializadas de Atendimento à Mulher (DEAM) e postos da Polícia Civil
-              </p>
-            </div>
+            {nearestStation?.distanceKm !== undefined && (
+              <span className="text-xs font-bold text-[#701a75] bg-purple-50 px-2.5 py-1 rounded-full border border-purple-200 whitespace-nowrap shrink-0">
+                {nearestStation.distanceKm < 1
+                  ? `${Math.round(nearestStation.distanceKm * 1000)}m de você`
+                  : `${nearestStation.distanceKm.toFixed(1)} km de você`}
+              </span>
+            )}
           </div>
 
-          <form onSubmit={handleSearchStation} className="space-y-2.5 pt-1">
-            <div className="relative">
-              <input
-                type="text"
-                value={stationSearchQuery}
-                onChange={(e) => setStationSearchQuery(e.target.value)}
-                placeholder="Buscar por cidade, bairro ou endereço..."
-                className="w-full bg-slate-50 border border-slate-200 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-800 focus:outline-none focus:border-[#701a75] transition"
-              />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+          {/* Cartão de Informação da Unidade Mais Próxima */}
+          {nearestStation && (
+            <div className="bg-slate-50/90 rounded-2xl p-4 border border-slate-200/70 space-y-3">
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-[#831843] bg-pink-100 px-2 py-0.5 rounded-full">
+                    Atendimento Especializado
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-600">
+                    {nearestStation.isOpen24h ? 'Plantão 24 Horas' : nearestStation.hours || 'Atendimento'}
+                  </span>
+                </div>
+                <h4 className="font-bold text-sm text-slate-900 mt-1">
+                  {nearestStation.name}
+                </h4>
+                <p className="text-xs text-slate-600 mt-0.5 flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>{nearestStation.address}, {nearestStation.city} - {nearestStation.state}</span>
+                </p>
+              </div>
+
+              {/* Botões Diretos de 1 Toque para a Mulher em Perigo */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <a
+                  href={`tel:${nearestStation.phone.replace(/\D/g, '') || '190'}`}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
+                >
+                  <Phone className="w-4 h-4 shrink-0" />
+                  <span>Ligar para a Delegacia ({nearestStation.phone})</span>
+                </a>
+                <a
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
+                    `${nearestStation.name}, ${nearestStation.address}, ${nearestStation.city}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="bg-[#701a75] hover:bg-[#831843] text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
+                >
+                  <Navigation className="w-4 h-4 shrink-0" />
+                  <span>Rota GPS Direta (Google Maps)</span>
+                </a>
+              </div>
+            </div>
+          )}
+
+          {/* Destaque B.O. Online & Medida Protetiva Digital Automático por Estado */}
+          <div className="bg-gradient-to-r from-purple-50 via-pink-50/50 to-slate-50 p-4 rounded-2xl border border-purple-200/80 space-y-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-bold text-white bg-[#701a75] px-2 py-0.5 rounded-full">
+                    {stateBoPortal.portal.uf}
+                  </span>
+                  <span className="font-bold text-xs text-slate-900">
+                    B.O. Eletrônico — {stateBoPortal.portal.policeName}
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {stateBoPortal.portal.protectiveMeasureNotes ||
+                    'Portal oficial do seu estado para boletim de ocorrência e solicitação de medida protetiva online.'}
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <button
-                type="submit"
-                className="flex-1 bg-[#701a75] hover:bg-[#831843] text-white text-xs font-semibold py-2.5 px-4 rounded-2xl transition flex items-center justify-center gap-2 shadow-sm"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>Buscar no Google Maps</span>
-              </button>
+            <a
+              href={stateBoPortal.portal.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full bg-[#831843] hover:bg-[#701a75] text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
+            >
+              <FileText className="w-4 h-4 shrink-0" />
+              <span>Abrir B.O. Online e Medida Protetiva ({stateBoPortal.portal.uf})</span>
+              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
+            </a>
+          </div>
 
+          {/* Opção secundária e discreta de busca manual (apenas se a usuária quiser outra localidade) */}
+          <div className="pt-1">
+            {!showManualStationSearch ? (
               <button
                 type="button"
-                onClick={() => handleSearchStation(undefined, '')}
-                className="bg-[#fce7f3] hover:bg-pink-200 text-[#831843] border border-pink-200/80 text-xs font-semibold py-2.5 px-4 rounded-2xl transition flex items-center justify-center gap-1.5"
+                onClick={() => setShowManualStationSearch(true)}
+                className="text-[11px] text-slate-500 hover:text-slate-800 underline flex items-center gap-1"
               >
-                <span>Ver Delegacias DEAM</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <Search className="w-3 h-3" />
+                <span>Precisa consultar delegacias de outra cidade manualmente?</span>
               </button>
-            </div>
-          </form>
-
-          {/* Quick city suggestions */}
-          <div className="flex items-center gap-1.5 pt-1 flex-wrap">
-            <span className="text-[11px] text-slate-400">Sugestões rápidas:</span>
-            {['Nova Serrana', 'Divinópolis', 'Belo Horizonte', 'São Paulo'].map((city) => (
-              <button
-                key={city}
-                type="button"
-                onClick={() => {
-                  setStationSearchQuery(city);
-                  handleSearchStation(undefined, city);
-                }}
-                className="text-[11px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded-lg transition"
-              >
-                {city}
-              </button>
-            ))}
+            ) : (
+              <form onSubmit={handleSearchStation} className="space-y-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-700">Buscar outra cidade:</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowManualStationSearch(false)}
+                    className="text-[11px] text-slate-400 hover:text-slate-600"
+                  >
+                    Fechar
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={stationSearchQuery}
+                      onChange={(e) => setStationSearchQuery(e.target.value)}
+                      placeholder="Nome da cidade ou bairro..."
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#701a75]"
+                    />
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                  </div>
+                  <button
+                    type="submit"
+                    className="bg-[#701a75] hover:bg-[#831843] text-white text-xs font-semibold px-4 py-2 rounded-xl transition"
+                  >
+                    Buscar
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

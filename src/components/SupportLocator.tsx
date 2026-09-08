@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SupportCenter } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { OnlineBoSection } from './OnlineBoSection';
 import {
   getAllSupportCenters,
   saveCustomCenter,
@@ -430,47 +431,14 @@ export const SupportLocator: React.FC = () => {
         </button>
       </div>
 
-      {/* Official 24h Digital Emergency Banner (Delegacia Eletrônica da Mulher) */}
-      <div className="bg-gradient-to-r from-purple-900 via-[#701a75] to-[#9d174d] text-white p-3.5 rounded-3xl shadow-sm border border-purple-300/30">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <ShieldCheck className="w-4 h-4 text-emerald-300 shrink-0" />
-              <span className="text-[10px] font-black uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full border border-white/30 text-emerald-200">
-                Válido para QUALQUER Cidade do Brasil
-              </span>
-              <span className="text-[10px] font-bold text-amber-200 bg-amber-500/20 px-2 py-0.5 rounded-full">
-                24 Horas Online
-              </span>
-            </div>
-            <h3 className="text-xs sm:text-sm font-extrabold leading-snug">
-              Delegacia Eletrônica da Mulher (Atendimento Digital Oficial)
-            </h3>
-            <p className="text-[11px] text-pink-100 leading-relaxed">
-              Registre Boletim de Ocorrência (B.O.) e solicite <strong>Medida Protetiva de Urgência</strong> pela internet diretamente para a Polícia Civil, sem precisar sair de casa.
-            </p>
-          </div>
-
-          <div className="shrink-0 flex flex-col gap-1.5 pt-1">
-            <a
-              href="https://www.delegaciaeletronica.policiacivil.sp.gov.br"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-white hover:bg-pink-50 text-[#701a75] font-black text-xs px-3 py-2 rounded-2xl flex items-center justify-center gap-1 shadow-sm transition active:scale-95 touch-manipulation min-h-[40px]"
-            >
-              <span>Abrir B.O. Online</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href="tel:180"
-              className="bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-[11px] px-3 py-1.5 rounded-2xl flex items-center justify-center gap-1 text-center transition active:scale-95 touch-manipulation"
-            >
-              <Phone className="w-3 h-3" />
-              <span>Central 180</span>
-            </a>
-          </div>
-        </div>
-      </div>
+      {/* Official 24h Digital Emergency Banner (Delegacia Eletrônica da Mulher - Dynamic by user location) */}
+      <OnlineBoSection
+        locationState={userLocation.state}
+        locationCity={userLocation.city}
+        locationLat={userLocation.lat}
+        locationLng={userLocation.lng}
+        locationLoading={userLocation.loading}
+      />
 
       {/* Search Bar & City Selector */}
       <div className="space-y-2">

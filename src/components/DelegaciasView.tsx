@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SupportCenter } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
+import { OnlineBoSection } from './OnlineBoSection';
 import {
   getAllSupportCenters,
   saveCustomCenter,
@@ -380,47 +381,14 @@ export const DelegaciasView: React.FC = () => {
         </button>
       </div>
 
-      {/* 2. OFFICIAL 24H ONLINE POLICE STATION (Clean, calm, purposeful card) */}
-      <div className="bg-white border border-purple-100 rounded-3xl p-3.5 sm:p-4 shadow-xs space-y-2.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="space-y-1 flex-1">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                Atendimento 24h Online
-              </span>
-              <span className="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-full border border-purple-200">
-                Todo o Brasil
-              </span>
-            </div>
-            <h3 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-              Delegacia Eletrônica da Mulher
-            </h3>
-            <p className="text-[11px] text-slate-600 leading-relaxed">
-              Registre Boletim de Ocorrência (B.O.) e solicite <strong>Medida Protetiva de Urgência</strong> diretamente pela internet, sem precisar se deslocar.
-            </p>
-          </div>
-
-          <div className="shrink-0 flex flex-col gap-1.5 pt-0.5">
-            <a
-              href="https://www.delegaciaeletronica.policiacivil.sp.gov.br"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-[#701a75] hover:bg-[#58135c] text-white font-bold text-xs px-3.5 py-2.5 rounded-2xl flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 touch-manipulation min-h-[40px]"
-            >
-              <span>Abrir B.O. Online</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href="tel:180"
-              className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] px-3 py-1.5 rounded-xl flex items-center justify-center gap-1 transition active:scale-95 touch-manipulation"
-            >
-              <Phone className="w-3 h-3 text-[#701a75]" />
-              <span>Central 180</span>
-            </a>
-          </div>
-        </div>
-      </div>
+      {/* 2. OFFICIAL 24H ONLINE POLICE STATION (Dynamic based on user current location) */}
+      <OnlineBoSection
+        locationState={userLocation.state}
+        locationCity={userLocation.city}
+        locationLat={userLocation.lat}
+        locationLng={userLocation.lng}
+        locationLoading={userLocation.loading}
+      />
 
       {/* 3. SEARCH & SMART VIEW TOGGLE BAR */}
       <div className="space-y-2">

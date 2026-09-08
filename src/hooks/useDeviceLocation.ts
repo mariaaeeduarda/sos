@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { detectStateBoPortal } from '../data/onlineBoData';
 
 export interface LocationState {
   lat: number | null;
@@ -193,11 +194,15 @@ export function useDeviceLocation() {
         second: '2-digit',
       });
 
+      // Immediately infer state from coordinates even before reverse geocoding returns
+      const instantState = detectStateBoPortal({ lat: latitude, lng: longitude, ignoreSaved: true });
+
       // Quick update of coordinates and accuracy
       setLocation((prev) => ({
         ...prev,
         lat: latitude,
         lng: longitude,
+        state: prev.state || instantState.portal.uf,
         accuracy: Math.round(accuracy),
         error: null,
         loading: false,
@@ -272,7 +277,17 @@ export function useDeviceLocation() {
 
     setLocation((prev) => ({ ...prev, loading: true, error: null }));
 
-    // Request position with maximum precision
+    // 1. Fast immediate attempt (cached / Wi-Fi / cell tower) for instant sub-second response
+    navigator.geolocation.getCurrentPosition(
+      (fastPos) => {
+        const { latitude, longitude, accuracy } = fastPos.coords;
+        updateLocationWithGeocoding(latitude, longitude, accuracy);
+      },
+      () => {},
+      { enableHighAccuracy: false, timeout: 3000, maximumAge: 120000 }
+    );
+
+    // 2. High accuracy satellite request to refine exact street coordinates
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude, longitude, accuracy } = pos.coords;

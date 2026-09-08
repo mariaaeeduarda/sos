@@ -1986,8 +1986,8 @@ export const SUPPORT_CENTERS_DATA: SupportCenter[] = [
     isOpen24h: true,
     lat: -15.7975,
     lng: -47.8919,
-    officialUrl: 'https://www.delegaciaeletronica.policiacivil.sp.gov.br',
-    notes: 'Válido para QUALQUER cidade do Brasil: registro imediato de Boletim de Ocorrência pela internet e pedido de Medida Protetiva de Urgência sem sair de casa.'
+    officialUrl: 'https://delegaciavirtual.sinesp.gov.br/portal/',
+    notes: 'Válido para QUALQUER cidade do Brasil: registro imediato de Boletim de Ocorrência pela internet e pedido de Medida Protetiva de Urgência sem sair de casa no portal oficial do Ministério da Justiça e Polícias Civis.'
   },
 
   // --- OUTRAS CAPITAIS ---

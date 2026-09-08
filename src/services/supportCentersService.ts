@@ -169,3 +169,48 @@ export async function searchOnlineDeamByCity(cityOrQuery: string): Promise<Suppo
 
   return results;
 }
+
+/**
+ * Automatically computes the nearest DEAM (Delegacia da Mulher) to the user's current GPS location.
+ * Requires ZERO manual searching or typing from a user in danger.
+ */
+export function getNearestDelegacia(
+  lat?: number | null,
+  lng?: number | null
+): (SupportCenter & { distanceKm?: number }) | null {
+  const allCenters = getAllSupportCenters();
+  const delegacias = allCenters.filter((c) => c.category === 'DEAM' && c.id !== 'deam-online-nacional');
+  const fallback = delegacias.length > 0 ? delegacias[0] : allCenters[0] || null;
+
+  if (!fallback) return null;
+  if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+    return fallback;
+  }
+
+  const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const R = 6371;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  };
+
+  let closest = fallback;
+  let minDistance = Infinity;
+
+  for (const center of delegacias) {
+    const dist = getDistanceKm(lat, lng, center.lat, center.lng);
+    if (dist < minDistance) {
+      minDistance = dist;
+      closest = center;
+    }
+  }
+
+  return { ...closest, distanceKm: minDistance };
+}
