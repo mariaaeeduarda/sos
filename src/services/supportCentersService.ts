@@ -15,6 +15,7 @@ export function normalizeSearchText(text: string): string {
  * Gets all user-added or saved centers from localStorage.
  */
 export function getSavedCustomCenters(): SupportCenter[] {
+  if (typeof window === 'undefined') return [];
   try {
     const raw = localStorage.getItem(CUSTOM_CENTERS_STORAGE_KEY);
     if (!raw) return [];
@@ -37,10 +38,12 @@ export function saveCustomCenter(newCenter: Omit<SupportCenter, 'id'>): SupportC
   };
 
   const updated = [created, ...customList];
-  try {
-    localStorage.setItem(CUSTOM_CENTERS_STORAGE_KEY, JSON.stringify(updated));
-  } catch (err) {
-    console.error('Erro ao salvar delegacia personalizada:', err);
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(CUSTOM_CENTERS_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error('Erro ao salvar delegacia personalizada:', err);
+    }
   }
 
   return created;
@@ -52,10 +55,12 @@ export function saveCustomCenter(newCenter: Omit<SupportCenter, 'id'>): SupportC
 export function removeCustomCenter(id: string): void {
   const customList = getSavedCustomCenters();
   const filtered = customList.filter((c) => c.id !== id);
-  try {
-    localStorage.setItem(CUSTOM_CENTERS_STORAGE_KEY, JSON.stringify(filtered));
-  } catch (err) {
-    console.error('Erro ao remover delegacia personalizada:', err);
+  if (typeof window !== 'undefined') {
+    try {
+      localStorage.setItem(CUSTOM_CENTERS_STORAGE_KEY, JSON.stringify(filtered));
+    } catch (err) {
+      console.error('Erro ao remover delegacia personalizada:', err);
+    }
   }
 }
 
@@ -171,35 +176,170 @@ export async function searchOnlineDeamByCity(cityOrQuery: string): Promise<Suppo
 }
 
 /**
- * Automatically computes the nearest DEAM (Delegacia da Mulher) to the user's current GPS location.
+ * Haversine formula to calculate real geographical distance in Kilometers between two coordinates.
+ */
+export function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) *
+      Math.cos((lat2 * Math.PI) / 180) *
+      Math.sin(dLon / 2) *
+      Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return R * c;
+}
+
+/**
+ * Formats a distance in kilometers into a human-friendly string (e.g. "450 m" or "3.2 km").
+ */
+export function formatDistance(distanceKm: number): string {
+  if (typeof distanceKm !== 'number' || isNaN(distanceKm)) return '';
+  if (distanceKm < 1) {
+    return `${Math.max(10, Math.round(distanceKm * 1000))} m`;
+  }
+  return `${distanceKm.toFixed(1).replace('.', ',')} km`;
+}
+
+/**
+ * Generates an official navigation link for Google Maps / native device navigation ("Como Chegar").
+ */
+export function getDirectionsMapUrl(lat: number, lng: number, name?: string): string {
+  if (!lat || !lng) return 'https://maps.google.com';
+  const query = name ? `${lat},${lng} (${encodeURIComponent(name)})` : `${lat},${lng}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}`;
+}
+
+export interface NearbyDelegaciasResult {
+  units: (SupportCenter & {
+    distanceKm: number;
+    formattedDistance: string;
+    isDeamSpecialized: boolean;
+    mapsUrl: string;
+  })[];
+  radiusUsedKm: number;
+  expandedFromInitial: boolean;
+  totalFound: number;
+}
+
+/**
+ * Performs a geographical radius-based search for verified women's support centers and DEAMs.
+ * 1. Checks units within 50 km radius.
+ * 2. If no units found, gradually expands to 100 km, 150 km, etc.
+ * 3. Sorts strictly by shortest distance first.
+ * 4. Categorizes clearly (DEAM vs general civil police unit).
+ */
+export function findNearbyDelegacias(
+  lat?: number | null,
+  lng?: number | null,
+  options?: {
+    initialRadiusKm?: number;
+    maxExpandRadiusKm?: number;
+    requireDeamOnly?: boolean;
+    searchTerm?: string;
+  }
+): NearbyDelegaciasResult {
+  const initialRadius = options?.initialRadiusKm ?? 50;
+  const maxExpand = options?.maxExpandRadiusKm ?? 250;
+  const allCenters = getAllSupportCenters();
+
+  // If no coordinates are available, return safe fallback (empty or filtered by search)
+  if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
+    return {
+      units: [],
+      radiusUsedKm: initialRadius,
+      expandedFromInitial: false,
+      totalFound: 0,
+    };
+  }
+
+  // Filter out any purely online placeholder
+  const validCenters = allCenters.filter(
+    (c) => c.id !== 'deam-online-nacional' && typeof c.lat === 'number' && typeof c.lng === 'number'
+  );
+
+  // Compute distance for all units
+  const withDistance = validCenters.map((center) => {
+    const dist = getDistanceKm(lat, lng, center.lat, center.lng);
+    const isDeam = center.category === 'DEAM';
+    return {
+      ...center,
+      distanceKm: dist,
+      formattedDistance: formatDistance(dist),
+      isDeamSpecialized: isDeam,
+      mapsUrl: getDirectionsMapUrl(center.lat, center.lng, center.name),
+    };
+  });
+
+  // Apply optional search filter (city, name, neighborhood)
+  let baseCandidates = withDistance;
+  if (options?.searchTerm && options.searchTerm.trim().length > 1) {
+    const query = normalizeSearchText(options.searchTerm);
+    baseCandidates = baseCandidates.filter(
+      (c) =>
+        normalizeSearchText(c.name).includes(query) ||
+        normalizeSearchText(c.city).includes(query) ||
+        normalizeSearchText(c.neighborhood || '').includes(query) ||
+        normalizeSearchText(c.address).includes(query)
+    );
+  }
+
+  if (options?.requireDeamOnly) {
+    baseCandidates = baseCandidates.filter((c) => c.isDeamSpecialized);
+  }
+
+  // Sort ascending by distance
+  baseCandidates.sort((a, b) => a.distanceKm - b.distanceKm);
+
+  // Radius filtering with gradual expansion if needed
+  let radiusUsed = initialRadius;
+  let expanded = false;
+  let filtered = baseCandidates.filter((c) => c.distanceKm <= radiusUsed);
+
+  // If no units in initial radius (e.g. remote area) and no manual text search was applied,
+  // expand gradually (50km -> 100km -> 150km -> 250km)
+  if (filtered.length === 0 && !options?.searchTerm) {
+    const tiers = [75, 100, 150, 200, maxExpand];
+    for (const tier of tiers) {
+      const candidatesInTier = baseCandidates.filter((c) => c.distanceKm <= tier);
+      if (candidatesInTier.length > 0) {
+        radiusUsed = tier;
+        expanded = true;
+        filtered = candidatesInTier;
+        break;
+      }
+    }
+  }
+
+  return {
+    units: filtered,
+    radiusUsedKm: radiusUsed,
+    expandedFromInitial: expanded,
+    totalFound: filtered.length,
+  };
+}
+
+/**
+ * Automatically computes the single nearest DEAM (Delegacia da Mulher) to the user's current GPS location.
  * Requires ZERO manual searching or typing from a user in danger.
  */
 export function getNearestDelegacia(
   lat?: number | null,
   lng?: number | null
-): (SupportCenter & { distanceKm?: number }) | null {
+): (SupportCenter & { distanceKm?: number; formattedDistance?: string; mapsUrl?: string }) | null {
   const allCenters = getAllSupportCenters();
   const delegacias = allCenters.filter((c) => c.category === 'DEAM' && c.id !== 'deam-online-nacional');
   const fallback = delegacias.length > 0 ? delegacias[0] : allCenters[0] || null;
 
   if (!fallback) return null;
   if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
-    return fallback;
+    return {
+      ...fallback,
+      mapsUrl: getDirectionsMapUrl(fallback.lat, fallback.lng, fallback.name),
+    };
   }
-
-  const getDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371;
-    const dLat = ((lat2 - lat1) * Math.PI) / 180;
-    const dLon = ((lon2 - lon1) * Math.PI) / 180;
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos((lat1 * Math.PI) / 180) *
-        Math.cos((lat2 * Math.PI) / 180) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  };
 
   let closest = fallback;
   let minDistance = Infinity;
@@ -212,5 +352,10 @@ export function getNearestDelegacia(
     }
   }
 
-  return { ...closest, distanceKm: minDistance };
+  return {
+    ...closest,
+    distanceKm: minDistance,
+    formattedDistance: formatDistance(minDistance),
+    mapsUrl: getDirectionsMapUrl(closest.lat, closest.lng, closest.name),
+  };
 }

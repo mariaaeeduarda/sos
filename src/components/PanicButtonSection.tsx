@@ -32,8 +32,8 @@ import { EmergencyContact, PanicAlertLog } from '../types';
 import { useDeviceBattery } from '../hooks/useDeviceBattery';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { IncidentReportSection } from './IncidentReportSection';
-import { getNearestDelegacia } from '../services/supportCentersService';
-import { detectStateBoPortal } from '../data/onlineBoData';
+import { getNearestDelegacia, getDirectionsMapUrl } from '../services/supportCentersService';
+import { detectStateBoPortal, openOfficialStateBoPortal } from '../data/onlineBoData';
 
 interface PanicButtonSectionProps {
   contacts: EmergencyContact[];
@@ -997,15 +997,14 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
                   <span>Ligar para a Delegacia ({nearestStation.phone})</span>
                 </a>
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                    `${nearestStation.name}, ${nearestStation.address}, ${nearestStation.city}`
-                  )}`}
+                  href={nearestStation.mapsUrl || getDirectionsMapUrl(nearestStation.lat, nearestStation.lng, nearestStation.name)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-[#701a75] hover:bg-[#831843] text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
+                  title="Como chegar à delegacia via aplicativo de mapas"
                 >
                   <Navigation className="w-4 h-4 shrink-0" />
-                  <span>Rota GPS Direta (Google Maps)</span>
+                  <span>Como Chegar</span>
                 </a>
               </div>
             </div>
@@ -1030,16 +1029,15 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
               </div>
             </div>
 
-            <a
-              href={stateBoPortal.portal.url}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={(e) => openOfficialStateBoPortal(stateBoPortal.portal, e)}
               className="w-full bg-[#831843] hover:bg-[#701a75] text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
             >
               <FileText className="w-4 h-4 shrink-0" />
-              <span>Abrir B.O. Online e Medida Protetiva ({stateBoPortal.portal.uf})</span>
+              <span>Abrir B.O. Online — {stateBoPortal.portal.stateName} ({stateBoPortal.portal.uf})</span>
               <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
-            </a>
+            </button>
           </div>
 
           {/* Opção secundária e discreta de busca manual (apenas se a usuária quiser outra localidade) */}

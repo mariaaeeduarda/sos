@@ -8,7 +8,7 @@ import {
 } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { useDeviceBattery } from '../hooks/useDeviceBattery';
-import { getAllSupportCenters, getNearestDelegacia } from '../services/supportCentersService';
+import { getAllSupportCenters, getNearestDelegacia, getDirectionsMapUrl } from '../services/supportCentersService';
 import { ExactLocationModal } from './ExactLocationModal';
 import { OnlineBoSection } from './OnlineBoSection';
 import {
@@ -423,22 +423,30 @@ export const HomeSafetyHub: React.FC<HomeSafetyHubProps> = ({
               <span className="truncate">Ligar {nearestPlace.phone}</span>
             </a>
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                `${nearestPlace.name} ${nearestPlace.address}`
-              )}`}
+              href={nearestPlace.mapsUrl || getDirectionsMapUrl(nearestPlace.lat, nearestPlace.lng, nearestPlace.name)}
               target="_blank"
               rel="noopener noreferrer"
               className="bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 transition active:scale-95 touch-manipulation min-h-[44px]"
+              title="Abrir rota no aplicativo de mapas (Google Maps)"
             >
               <Navigation className="w-4 h-4 text-[#701a75] shrink-0" />
-              <span className="truncate">Traçar Rota</span>
+              <span className="truncate">Como Chegar</span>
             </a>
           </div>
         </div>
       </div>
 
       {/* 5.1 BOLETIM DE OCORRÊNCIA ONLINE AUTOMÁTICO (POR LOCALIZAÇÃO GPS) */}
-      <OnlineBoSection variant="compact" />
+      <OnlineBoSection
+        variant="compact"
+        locationState={location.state}
+        locationCity={location.city}
+        locationLat={location.lat}
+        locationLng={location.lng}
+        locationLoading={location.loading}
+        locationDenied={Boolean(location.error && (location.error.toLowerCase().includes('denied') || location.error.toLowerCase().includes('negada')))}
+        onRequestLocation={location.refresh}
+      />
 
       {/* 6. AI LEGAL GUIDANCE BUTTON */}
       <div

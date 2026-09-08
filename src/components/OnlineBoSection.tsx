@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import {
   detectStateBoPortal,
   getAllStatePortalsList,
+  openOfficialStateBoPortal,
   NATIONAL_SINESP_PORTAL,
   StateBoPortal,
 } from '../data/onlineBoData';
@@ -15,8 +16,8 @@ import {
   Phone,
   Search,
   Sparkles,
-  Info,
   ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 
 interface OnlineBoSectionProps {
@@ -25,6 +26,8 @@ interface OnlineBoSectionProps {
   locationLat?: number | null;
   locationLng?: number | null;
   locationLoading?: boolean;
+  locationDenied?: boolean;
+  onRequestLocation?: () => void;
   className?: string;
   variant?: 'full' | 'compact';
 }
@@ -35,6 +38,8 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
   locationLat,
   locationLng,
   locationLoading = false,
+  locationDenied = false,
+  onRequestLocation,
   className = '',
   variant = 'full',
 }) => {
@@ -78,6 +83,9 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
       localStorage.removeItem('sos_user_selected_uf');
     } catch {}
     setIsStateSelectorOpen(false);
+    if (onRequestLocation) {
+      onRequestLocation();
+    }
   };
 
   const filteredPortals = useMemo(() => {
@@ -91,10 +99,16 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
     );
   }, [allPortals, stateSearchQuery]);
 
+  const handleOpenPortal = (e?: React.MouseEvent) => {
+    openOfficialStateBoPortal(currentPortal, e);
+  };
+
   // If compact variant (e.g. for Home hub or quick widget)
   if (variant === 'compact') {
     return (
-      <div className={`bg-gradient-to-r from-purple-50/70 via-pink-50/40 to-white border border-purple-200 rounded-3xl p-3.5 sm:p-4 shadow-xs space-y-2.5 ${className}`}>
+      <div
+        className={`bg-gradient-to-r from-purple-50/70 via-pink-50/40 to-white border border-purple-200 rounded-3xl p-3.5 sm:p-4 shadow-xs space-y-2.5 ${className}`}
+      >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span className="text-[10px] font-black uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
@@ -116,19 +130,18 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
             <p className="text-[11px] text-slate-600">
               {currentPortal.hasUrgentProtectiveMeasure
                 ? 'Boletim de ocorrência e pedido de Medida Protetiva de Urgência digital.'
-                : 'Registro oficial de violência doméstica pela internet com despacho imediato.'}
+                : 'Registro oficial de violência doméstica pela internet com encaminhamento imediato.'}
             </p>
           </div>
 
-          <a
-            href={currentPortal.url}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={handleOpenPortal}
             className="bg-[#831843] hover:bg-[#701a75] text-white font-bold text-xs px-4 py-2.5 rounded-2xl flex items-center justify-center gap-1.5 shadow-xs transition active:scale-95 shrink-0 touch-manipulation min-h-[44px]"
           >
             <span>Abrir B.O. ({currentPortal.uf})</span>
             <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+          </button>
         </div>
       </div>
     );
@@ -179,6 +192,29 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
         </div>
       </div>
 
+      {/* Location Denied or Unavailable Banner */}
+      {locationDenied && !selectedUfOverride && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-amber-900">
+          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="flex-1 leading-snug space-y-1.5">
+            <p className="font-bold">
+              A localização é necessária para direcioná-la automaticamente ao portal correto da Polícia Civil.
+            </p>
+            <p className="text-amber-800 text-[11px]">
+              Como a localização não está autorizada no navegador, selecione seu estado para abrir o sistema correspondente:
+            </p>
+            <button
+              type="button"
+              onClick={() => setIsStateSelectorOpen(true)}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-1 transition active:scale-95 touch-manipulation"
+            >
+              <span>Escolher Meu Estado ({currentPortal.uf})</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Protective Measure Feature Notice */}
       {currentPortal.hasUrgentProtectiveMeasure && (
         <div className="bg-pink-50/80 border border-pink-200/80 rounded-2xl p-2.5 sm:p-3 flex items-start gap-2.5 text-xs text-pink-950">
@@ -196,16 +232,15 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
 
       {/* Action Buttons: Direct BO link + Call 180 */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
-        <a
-          href={currentPortal.url}
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          type="button"
+          onClick={handleOpenPortal}
           className="bg-[#701a75] hover:bg-[#58135c] text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-2xl flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px] flex-1 text-center"
         >
           <ShieldAlert className="w-4 h-4 shrink-0" />
           <span>Abrir B.O. Online — {currentPortal.stateName} ({currentPortal.uf})</span>
           <ExternalLink className="w-4 h-4 shrink-0" />
-        </a>
+        </button>
 
         <a
           href="tel:180"
@@ -227,7 +262,7 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
         <button
           type="button"
           onClick={() => setIsStateSelectorOpen(true)}
-          className="text-slate-400 hover:text-[#701a75] underline text-[10px]"
+          className="text-slate-500 hover:text-[#701a75] underline text-[10px] font-semibold"
         >
           Não está em {currentPortal.uf}? Mudar estado manualmente
         </button>
@@ -259,31 +294,36 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
             {/* Search Input */}
             <div className="p-3 border-b border-slate-100 bg-slate-50">
               <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={stateSearchQuery}
                   onChange={(e) => setStateSearchQuery(e.target.value)}
-                  placeholder="Buscar estado (ex: Rio de Janeiro, Minas, Bahia...)"
-                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#701a75]"
+                  placeholder="Buscar estado ou sigla (ex: MG, SP, Bahia)..."
+                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-[#701a75]"
                   autoFocus
                 />
               </div>
+            </div>
 
-              {selectedUfOverride && (
+            {/* Reset to GPS Option if override is active */}
+            {selectedUfOverride && (
+              <div className="p-2.5 bg-purple-50 border-b border-purple-100 flex items-center justify-between px-4">
+                <span className="text-xs text-[#701a75] font-semibold">
+                  Estado personalizado: <strong>{selectedUfOverride}</strong>
+                </span>
                 <button
                   type="button"
                   onClick={handleResetToCurrentLocation}
-                  className="mt-2 text-[11px] font-bold text-[#701a75] hover:underline flex items-center gap-1"
+                  className="text-xs font-bold text-[#701a75] hover:underline"
                 >
-                  <MapPin className="w-3 h-3" />
-                  <span>Restaurar para a minha localização GPS automática</span>
+                  Usar Localização GPS
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* List of 27 States */}
-            <div className="overflow-y-auto flex-1 p-2 space-y-1 divide-y divide-slate-50">
+            {/* Portals List */}
+            <div className="overflow-y-auto p-2 divide-y divide-slate-100 flex-1">
               {filteredPortals.map((p) => {
                 const isSelected = p.uf === currentPortal.uf;
                 return (
@@ -291,18 +331,20 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
                     key={p.uf}
                     type="button"
                     onClick={() => handleSelectUf(p.uf)}
-                    className={`w-full text-left p-2.5 rounded-xl flex items-center justify-between transition ${
+                    className={`w-full text-left p-3 rounded-2xl flex items-center justify-between transition active:scale-98 ${
                       isSelected
-                        ? 'bg-purple-50 text-[#701a75] font-bold border border-purple-200'
-                        : 'hover:bg-slate-50 text-slate-800'
+                        ? 'bg-purple-100/70 border border-purple-300'
+                        : 'hover:bg-slate-50 border border-transparent'
                     }`}
                   >
-                    <div>
+                    <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="w-7 text-center font-black text-xs px-1 py-0.5 rounded bg-slate-200/70 text-slate-700">
+                        <span className="w-7 h-7 rounded-xl bg-[#701a75] text-white font-black text-xs flex items-center justify-center shrink-0">
                           {p.uf}
                         </span>
-                        <span className="text-xs font-bold">{p.stateName}</span>
+                        <span className="font-extrabold text-xs text-slate-800">
+                          {p.stateName}
+                        </span>
                         {p.hasUrgentProtectiveMeasure && (
                           <span className="text-[9px] font-bold text-pink-700 bg-pink-100 px-1.5 py-0.2 rounded-full">
                             Medida Protetiva Online
@@ -342,6 +384,17 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
                 <span>Sinesp Cidadão Federal</span>
                 <ExternalLink className="w-3 h-3" />
               </a>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-3 border-t border-slate-100 bg-slate-50 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsStateSelectorOpen(false)}
+                className="text-xs font-bold text-slate-600 hover:text-slate-900 px-4 py-2"
+              >
+                Fechar
+              </button>
             </div>
           </div>
         </div>

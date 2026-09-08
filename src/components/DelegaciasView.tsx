@@ -8,6 +8,9 @@ import {
   removeCustomCenter,
   searchOnlineDeamByCity,
   normalizeSearchText,
+  getDistanceKm,
+  formatDistance,
+  getDirectionsMapUrl,
 } from '../services/supportCentersService';
 import {
   Building2,
@@ -47,21 +50,6 @@ const DefaultIcon = L.icon({
   shadowSize: [41, 41],
 });
 L.Marker.prototype.options.icon = DefaultIcon;
-
-// Haversine distance calculator in KM
-function getDistanceKm(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) *
-      Math.sin(dLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c;
-}
 
 // Custom Leaflet DivIcon for User Location
 const createUserDivIcon = () =>
@@ -173,25 +161,67 @@ export const DelegaciasView: React.FC = () => {
     setMapCurrentCenter({ lat, lng });
   };
 
-  // Only keep Delegacias (DEAM/DDM and Police units)
-  const delegaciasWithDistances = useMemo(() => {
-    const userLat = userLocation.lat ?? -23.5505;
-    const userLng = userLocation.lng ?? -46.6333;
+  // Only keep Delegacias (DEAM/DDM and Police units) and compute real distances if userLocation is available
+  const { delegaciasWithDistances, searchRadiusKm, isRadiusExpanded, hasUserLocation } = useMemo(() => {
+    const hasGps = typeof userLocation.lat === 'number' && typeof userLocation.lng === 'number';
 
     // Filter strictly for Delegacias
     const delegaciasOnly = centersList.filter(
       (c) => c.category === 'DEAM' || c.category === 'POLICIA' || c.isUserCustom
     );
 
-    return delegaciasOnly
-      .map((center) => {
-        const dist = getDistanceKm(userLat, userLng, center.lat, center.lng);
-        return {
+    if (!hasGps) {
+      return {
+        delegaciasWithDistances: delegaciasOnly.map((center) => ({
           ...center,
-          distance: Math.round(dist * 10) / 10,
-        };
-      })
-      .sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999));
+          distance: undefined,
+          formattedDistance: undefined,
+          mapsUrl: getDirectionsMapUrl(center.lat, center.lng, center.name),
+        })),
+        searchRadiusKm: 50,
+        isRadiusExpanded: false,
+        hasUserLocation: false,
+      };
+    }
+
+    const userLat = userLocation.lat as number;
+    const userLng = userLocation.lng as number;
+
+    const mapped = delegaciasOnly.map((center) => {
+      const dist = getDistanceKm(userLat, userLng, center.lat, center.lng);
+      return {
+        ...center,
+        distance: Math.round(dist * 10) / 10,
+        formattedDistance: formatDistance(dist),
+        mapsUrl: getDirectionsMapUrl(center.lat, center.lng, center.name),
+      };
+    });
+
+    mapped.sort((a, b) => (a.distance ?? 9999) - (b.distance ?? 9999));
+
+    // Calculate effective radius
+    let radius = 50;
+    let expanded = false;
+    const within50 = mapped.filter((c) => (c.distance ?? 9999) <= 50);
+
+    if (within50.length === 0 && mapped.length > 0) {
+      const tiers = [75, 100, 150, 200, 250];
+      for (const tier of tiers) {
+        const withinTier = mapped.filter((c) => (c.distance ?? 9999) <= tier);
+        if (withinTier.length > 0) {
+          radius = tier;
+          expanded = true;
+          break;
+        }
+      }
+    }
+
+    return {
+      delegaciasWithDistances: mapped,
+      searchRadiusKm: radius,
+      isRadiusExpanded: expanded,
+      hasUserLocation: true,
+    };
   }, [centersList, userLocation.lat, userLocation.lng]);
 
   // Filter based on search and selected filter chip
@@ -228,13 +258,15 @@ export const DelegaciasView: React.FC = () => {
     return result;
   }, [delegaciasWithDistances, filterScope, searchQuery, userLocation.city]);
 
-  // Nearest Delegacia
+  // Nearest Delegacia (only when GPS is available)
   const nearestDelegacia = useMemo(() => {
+    if (!hasUserLocation) return null;
     return (
       filteredDelegacias.find((c) => c.category === 'DEAM' && c.id !== 'deam-online-nacional') ||
-      filteredDelegacias[0]
+      filteredDelegacias[0] ||
+      null
     );
-  }, [filteredDelegacias]);
+  }, [filteredDelegacias, hasUserLocation]);
 
   // Handle selecting a center to view on map
   const handleSelectCenter = (center: SupportCenter) => {
@@ -563,14 +595,12 @@ export const DelegaciasView: React.FC = () => {
                         Ligar
                       </a>
                       <a
-                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                          `${center.name} ${center.address} ${center.city}`
-                        )}`}
+                        href={center.mapsUrl || getDirectionsMapUrl(center.lat, center.lng, center.name)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="bg-slate-100 text-slate-700 font-bold py-1 px-2 rounded-lg text-center text-[10px] block border border-slate-200"
                       >
-                        Rota
+                        Como Chegar
                       </a>
                     </div>
                   </div>
@@ -617,11 +647,40 @@ export const DelegaciasView: React.FC = () => {
         </div>
       )}
 
+      {/* Fallback notification when GPS is unavailable */}
+      {!hasUserLocation && (
+        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl p-3 flex items-start gap-2.5 text-xs text-amber-900 shadow-2xs">
+          <Locate className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="flex-1 leading-snug space-y-1">
+            <p className="font-bold">
+              A localização é necessária para encontrar a delegacia mais próxima da sua posição atual.
+            </p>
+            <p className="text-amber-800 text-[11px]">
+              Autorize a localização no navegador ou pesquise pelo nome da sua cidade no campo acima.
+            </p>
+            <button
+              type="button"
+              onClick={userLocation.refresh}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs px-3 py-1.5 rounded-xl inline-flex items-center gap-1 transition active:scale-95 touch-manipulation mt-0.5"
+            >
+              <Locate className="w-3.5 h-3.5" />
+              <span>Ativar Localização</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* 6. LIST OF DELEGACIAS (Clean, high contrast, airy, no visual noise) */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+        <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1 flex-wrap gap-1">
           <span>Unidades Policiais ({filteredDelegacias.length})</span>
-          <span className="text-[11px]">Ordenadas por distância do GPS</span>
+          <span className="text-[11px]">
+            {hasUserLocation
+              ? isRadiusExpanded
+                ? `Raio ampliado para ${searchRadiusKm} km`
+                : `Ordenadas por proximidade GPS (raio ${searchRadiusKm} km)`
+              : 'Diretório oficial de delegacias'}
+          </span>
         </div>
 
         {filteredDelegacias.length === 0 ? (
@@ -730,18 +789,16 @@ export const DelegaciasView: React.FC = () => {
                   <span className="truncate">Ligar {center.phone}</span>
                 </a>
 
-                {/* 1-Tap Route (Google Maps) */}
+                {/* 1-Tap Como Chegar (Google Maps) */}
                 <a
-                  href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(
-                    `${center.name} ${center.address} ${center.city}`
-                  )}`}
+                  href={center.mapsUrl || getDirectionsMapUrl(center.lat, center.lng, center.name)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 px-3 rounded-2xl text-xs flex items-center justify-center gap-1.5 border border-slate-200 transition active:scale-95 touch-manipulation min-h-[44px] shrink-0"
-                  title="Abrir rota no Google Maps"
+                  title="Abrir rota no aplicativo de mapas (Google Maps)"
                 >
                   <Navigation className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span>Rota</span>
+                  <span>Como Chegar</span>
                 </a>
 
                 {/* Copy address */}

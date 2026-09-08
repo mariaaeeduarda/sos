@@ -14,6 +14,6 @@ const firebaseConfig = {
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const auth = getAuth(app);
-export const db = getFirestore(app, firebaseConfigJson.firestoreDatabaseId || undefined);
+export const db = getFirestore(app, (firebaseConfigJson as { firestoreDatabaseId?: string }).firestoreDatabaseId || undefined);
 export const googleProvider = new GoogleAuthProvider();
 export default app;

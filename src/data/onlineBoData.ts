@@ -10,6 +10,8 @@ export interface StateBoPortal {
   description: string;
   emergencyPhone: string;
   centroid: { lat: number; lng: number };
+  officialAgencyPortal?: string;
+  hasOnlineService?: boolean;
 }
 
 export const STATE_BO_PORTALS: Record<string, StateBoPortal> = {
@@ -548,7 +550,8 @@ export function detectStateBoPortal(params?: {
     typeof params?.lng === 'number' &&
     !isNaN(params.lng)
   ) {
-    // 4a. Check exact bounding box bounds
+    // 4a. Collect all candidate states whose bounding box contains the coordinates
+    const candidates: string[] = [];
     for (const [uf, bounds] of Object.entries(BRAZIL_STATE_BOUNDS)) {
       if (
         params.lat >= bounds.minLat &&
@@ -557,15 +560,41 @@ export function detectStateBoPortal(params?: {
         params.lng <= bounds.maxLng &&
         STATE_BO_PORTALS[uf]
       ) {
-        return {
-          portal: STATE_BO_PORTALS[uf],
-          detectedBy: 'gps_coords',
-          detectedUf: uf,
-        };
+        candidates.push(uf);
       }
     }
 
-    // 4b. Nearest centroid fallback for boundary edge cases
+    // If exactly one bounding box matched, return it
+    if (candidates.length === 1) {
+      return {
+        portal: STATE_BO_PORTALS[candidates[0]],
+        detectedBy: 'gps_coords',
+        detectedUf: candidates[0],
+      };
+    }
+
+    // If multiple overlapping bounding boxes matched, disambiguate by nearest centroid
+    if (candidates.length > 1) {
+      let closestCandidate = candidates[0];
+      let minCandidateDistance = Infinity;
+
+      for (const uf of candidates) {
+        const portal = STATE_BO_PORTALS[uf];
+        const dist = calculateDistance(params.lat, params.lng, portal.centroid.lat, portal.centroid.lng);
+        if (dist < minCandidateDistance) {
+          minCandidateDistance = dist;
+          closestCandidate = uf;
+        }
+      }
+
+      return {
+        portal: STATE_BO_PORTALS[closestCandidate],
+        detectedBy: 'gps_coords',
+        detectedUf: closestCandidate,
+      };
+    }
+
+    // 4b. Nearest centroid fallback for boundary edge cases (if outside all bounding boxes)
     let closestUf = 'SP';
     let minDistance = Infinity;
 
@@ -602,3 +631,45 @@ export function getAllStatePortalsList(): StateBoPortal[] {
     a.stateName.localeCompare(b.stateName, 'pt-BR')
   );
 }
+
+/**
+ * Gets a State portal by UF (2 letters, case-insensitive)
+ */
+export function getStateBoPortalByUf(uf?: string | null): StateBoPortal {
+  if (!uf) return STATE_BO_PORTALS['SP'];
+  const cleanUf = uf.trim().toUpperCase().replace(/^BR-/, '');
+  return STATE_BO_PORTALS[cleanUf] || STATE_BO_PORTALS['SP'];
+}
+
+/**
+ * Safely opens the official state B.O. portal in an external tab/window.
+ * Complies with requirement to open externally without blocking or hijacking the app.
+ */
+export function openOfficialStateBoPortal(
+  portal: StateBoPortal,
+  event?: React.SyntheticEvent | Event
+): boolean {
+  if (event && 'preventDefault' in event && typeof event.preventDefault === 'function') {
+    event.preventDefault();
+  }
+  if (typeof window === 'undefined' || !portal?.url) return false;
+  try {
+    const targetUrl = portal.url;
+    const newWindow = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+    if (!newWindow || newWindow.closed || typeof newWindow.closed === 'undefined') {
+      // If popup was blocked by browser, trigger direct navigation or fallback anchor
+      const link = document.createElement('a');
+      link.href = targetUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+    return true;
+  } catch {
+    window.location.href = portal.url;
+    return true;
+  }
+}
+
