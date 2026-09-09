@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SupportCenter } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
-import { OnlineBoSection } from './OnlineBoSection';
 import {
   getAllSupportCenters,
   saveCustomCenter,
@@ -430,15 +429,6 @@ export const SupportLocator: React.FC = () => {
           <span className="hidden sm:inline">Adicionar</span> Minha Cidade
         </button>
       </div>
-
-      {/* Official 24h Digital Emergency Banner (Delegacia Eletrônica da Mulher - Dynamic by user location) */}
-      <OnlineBoSection
-        locationState={userLocation.state}
-        locationCity={userLocation.city}
-        locationLat={userLocation.lat}
-        locationLng={userLocation.lng}
-        locationLoading={userLocation.loading}
-      />
 
       {/* Search Bar & City Selector */}
       <div className="space-y-2">

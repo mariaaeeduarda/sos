@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { SupportCenter } from '../types';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
-import { OnlineBoSection } from './OnlineBoSection';
 import {
   getAllSupportCenters,
   saveCustomCenter,
@@ -413,16 +412,7 @@ export const DelegaciasView: React.FC = () => {
         </button>
       </div>
 
-      {/* 2. OFFICIAL 24H ONLINE POLICE STATION (Dynamic based on user current location) */}
-      <OnlineBoSection
-        locationState={userLocation.state}
-        locationCity={userLocation.city}
-        locationLat={userLocation.lat}
-        locationLng={userLocation.lng}
-        locationLoading={userLocation.loading}
-      />
-
-      {/* 3. SEARCH & SMART VIEW TOGGLE BAR */}
+      {/* 2. SEARCH & SMART VIEW TOGGLE BAR */}
       <div className="space-y-2">
         {/* Search input */}
         <div className="relative">

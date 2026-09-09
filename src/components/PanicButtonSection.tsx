@@ -25,7 +25,6 @@ import {
   ExternalLink,
   MapPinned,
   Navigation,
-  FileText,
   ShieldCheck,
 } from 'lucide-react';
 import { EmergencyContact, PanicAlertLog } from '../types';
@@ -33,7 +32,6 @@ import { useDeviceBattery } from '../hooks/useDeviceBattery';
 import { useDeviceLocation } from '../hooks/useDeviceLocation';
 import { IncidentReportSection } from './IncidentReportSection';
 import { getNearestDelegacia, getDirectionsMapUrl } from '../services/supportCentersService';
-import { detectStateBoPortal, openOfficialStateBoPortal } from '../data/onlineBoData';
 
 interface PanicButtonSectionProps {
   contacts: EmergencyContact[];
@@ -96,16 +94,6 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   const nearestStation = useMemo(() => {
     return getNearestDelegacia(gpsLocationData.lat, gpsLocationData.lng);
   }, [gpsLocationData.lat, gpsLocationData.lng]);
-
-  // Official State Online B.O. Portal automatically detected from device location
-  const stateBoPortal = useMemo(() => {
-    return detectStateBoPortal({
-      state: gpsLocationData.state,
-      city: gpsLocationData.city,
-      lat: gpsLocationData.lat,
-      lng: gpsLocationData.lng,
-    });
-  }, [gpsLocationData.state, gpsLocationData.city, gpsLocationData.lat, gpsLocationData.lng]);
   
   const gpsLocation = (gpsLocationData.lat !== null && gpsLocationData.lng !== null) 
     ? {
@@ -943,7 +931,7 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
         </div>
       )}
 
-      {/* 2. DELEGACIA MAIS PRÓXIMA E B.O. ONLINE AUTOMÁTICOS POR LOCALIZAÇÃO */}
+      {/* 2. DELEGACIA MAIS PRÓXIMA AUTOMÁTICA POR LOCALIZAÇÃO */}
       {!activeAlert && (
         <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-start justify-between gap-2">
@@ -1017,36 +1005,6 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
               </div>
             </div>
           )}
-
-          {/* Destaque B.O. Online & Medida Protetiva Digital Automático por Estado */}
-          <div className="bg-gradient-to-r from-purple-50 via-pink-50/50 to-slate-50 p-4 rounded-2xl border border-purple-200/80 space-y-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[10px] font-bold text-white bg-[#701a75] px-2 py-0.5 rounded-full">
-                    {stateBoPortal.portal.uf}
-                  </span>
-                  <span className="font-bold text-xs text-slate-900">
-                    B.O. Eletrônico — {stateBoPortal.portal.policeName}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
-                  {stateBoPortal.portal.protectiveMeasureNotes ||
-                    'Portal oficial do seu estado para boletim de ocorrência e solicitação de medida protetiva online.'}
-                </p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={(e) => openOfficialStateBoPortal(stateBoPortal.portal, e)}
-              className="w-full bg-[#831843] hover:bg-[#701a75] text-white font-bold py-3 px-4 rounded-2xl text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95 touch-manipulation min-h-[44px]"
-            >
-              <FileText className="w-4 h-4 shrink-0" />
-              <span>Abrir B.O. Online — {stateBoPortal.portal.stateName} ({stateBoPortal.portal.uf})</span>
-              <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
-            </button>
-          </div>
 
           {/* Opção secundária e discreta de busca manual (apenas se a usuária quiser outra localidade) */}
           <div className="pt-1">
