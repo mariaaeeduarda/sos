@@ -132,6 +132,21 @@ export interface SafetyJourney {
   sharedWithContacts: string[];
 }
 
+export interface RealtimeShareSession {
+  id: string;
+  isActive: boolean;
+  startedAt: string;
+  durationMinutes?: number;
+  destination?: string;
+  lat: number | null;
+  lng: number | null;
+  accuracy: number | null;
+  address?: string | null;
+  batteryLevel?: number;
+  sharedContactNames: string[];
+  lastPingTime: string;
+}
+
 declare global {
   interface Window {
     recaptchaVerifier: any;
