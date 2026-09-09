@@ -164,10 +164,10 @@ export function useDeviceLocation() {
   })();
 
   const [location, setLocation] = useState<LocationState>({
-    lat: initialData?.lat ?? -23.55052,
-    lng: initialData?.lng ?? -46.633308,
-    accuracy: initialData?.accuracy ?? 10,
-    address: initialData?.address ?? 'Obtendo GPS exato...',
+    lat: initialData?.lat ?? null,
+    lng: initialData?.lng ?? null,
+    accuracy: initialData?.accuracy ?? null,
+    address: initialData?.address ?? null,
     street: initialData?.street ?? null,
     number: initialData?.number ?? null,
     neighborhood: initialData?.neighborhood ?? null,

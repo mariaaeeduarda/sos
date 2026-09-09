@@ -204,9 +204,11 @@ export const OnlineBoSection: React.FC<OnlineBoSectionProps> = ({
               <span>
                 {selectedUfOverride
                   ? `Estado Selecionado: ${currentPortal.stateName} (${currentPortal.uf})`
-                  : locationCity
+                  : isLocationAvailable && locationCity
                   ? `Sua Localização GPS: ${locationCity} (${currentPortal.uf})`
-                  : `Localização Automática: ${currentPortal.stateName} (${currentPortal.uf})`}
+                  : isLocationAvailable
+                  ? `Localização Automática: ${currentPortal.stateName} (${currentPortal.uf})`
+                  : 'Estado não detectado • Selecione seu estado'}
               </span>
             </div>
 

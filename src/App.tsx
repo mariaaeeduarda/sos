@@ -241,6 +241,7 @@ export default function App() {
       <DisguiseScreens
         mode={disguiseMode}
         onExitDisguise={() => setDisguiseMode('NONE')}
+        customUnlockPin={appCustomization.unlockPin || currentUserProfile?.pin}
       />
     );
   }

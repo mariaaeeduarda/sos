@@ -67,7 +67,7 @@ service cloud.firestore {
 
       // Subcollection: Private Incident Records (Only the user owner can read, create, update, delete)
       match /incidents/{incidentId} {
-        allow read, write: if isOwner(userId) || isSuperAdmin();
+        allow read, write: if isOwner(userId);
       }
     }
 

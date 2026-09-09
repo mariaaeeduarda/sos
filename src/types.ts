@@ -5,6 +5,7 @@ export interface AppUser {
   uid?: string;
   email: string;
   name?: string;
+  pin?: string;
   role: 'superadmin' | 'admin' | 'user';
   status: 'active' | 'blocked';
   isGuest?: boolean;

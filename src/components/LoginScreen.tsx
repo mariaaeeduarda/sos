@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AppCustomization } from '../types';
+import { AppCustomization, AppUser } from '../types';
 import { auth, googleProvider } from '../lib/firebase';
 import { 
   signInWithPopup, 
@@ -163,14 +163,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     setLoading(true);
     setErrorMsg('');
     try {
-      let uid = '';
-      try {
-        const result = await signInAnonymously(auth);
-        uid = result.user.uid;
-      } catch (authErr) {
-        console.warn('Anonymous auth failed, using local offline session.', authErr);
-        uid = 'local_guest_' + Math.random().toString(36).substring(2, 15);
-      }
+      const result = await signInAnonymously(auth);
+      const uid = result.user.uid;
       
       const encoder = new TextEncoder();
       const data = encoder.encode(pin.trim() || '190');
@@ -178,21 +172,26 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       const hashArray = Array.from(new Uint8Array(hashBuffer));
       const hashedPin = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 
-      const session = {
+      const session: AppUser = {
         id: uid,
         uid: uid,
-        name: name.trim() || 'Usuária Segura',
-        email: 'guest@local.app',
-        pin: hashedPin, // APENAS O HASH É ARMAZENADO
+        name: name.trim() || 'Acesso Rápido',
+        email: 'anonimo@sosmulher.app',
+        pin: hashedPin,
         isGuest: true,
-        role: 'user', // add default role
-        status: 'active' // add default status
+        role: 'user',
+        status: 'active',
+        createdAt: new Date().toISOString(),
       };
       localStorage.setItem('sos_user_session', JSON.stringify(session));
       onLoginSuccess(session);
     } catch (err: any) {
-      console.error("Erro no Acesso Rápido:", err);
-      setErrorMsg('Erro de conexão. Tente novamente.');
+      console.error('Erro no Acesso Rápido Firebase:', err);
+      if (err?.code === 'auth/operation-not-allowed' || err?.code === 'auth/admin-restricted-operation') {
+        setErrorMsg('O login anônimo (Acesso Rápido) precisa estar ativado no Firebase Console (Authentication > Sign-in method > Anônimo).');
+      } else {
+        handleAuthError(err);
+      }
     } finally {
       setLoading(false);
     }

@@ -61,9 +61,10 @@ app.get("/api/health", (req, res) => {
 // AI Orientations Endpoint for safe, discreet guidance
 app.post("/api/assistente", aiRateLimit, async (req, res) => {
   try {
-    const { message, topic } = req.body;
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 1000) : '';
+    const rawTopic = typeof req.body?.topic === 'string' ? req.body.topic.trim().slice(0, 200) : '';
 
-    if (!message && !topic) {
+    if (!rawMessage && !rawTopic) {
       return res.status(400).json({ error: "Mensagem ou tópico é obrigatório." });
     }
 
@@ -82,7 +83,7 @@ REGRAS RÍGIDAS DE SEGURANÇA:
 4. Forneça sempre informações precisas sobre os canais oficiais: Ligue 180 (Central de Atendimento à Mulher, gratuito e anônimo), 190 (Polícia Militar em emergência) e WhatsApp do 180 (61 99656-5008).
 5. Mantenha respostas sucintas e estruturadas em tópicos para leitura rápida e segura.`;
 
-    const prompt = message || `Forneça orientações práticas e claras sobre o tópico: ${topic}`;
+    const prompt = rawMessage || `Forneça orientações práticas e claras sobre o tópico: ${rawTopic}`;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.6-flash",
@@ -235,8 +236,15 @@ app.get("/api/ip-location", utilRateLimit, async (req, res) => {
 // Real-time location-faithful weather endpoint
 app.get("/api/weather", utilRateLimit, async (req, res) => {
   try {
-    const latRaw = req.query.lat ? Number(req.query.lat) : -19.8758;
-    const lngRaw = req.query.lng ? Number(req.query.lng) : -44.9839;
+    const latParam = req.query.lat;
+    const lngParam = req.query.lng;
+
+    if (!latParam || !lngParam) {
+      return res.status(400).json({ error: "Parâmetros 'lat' e 'lng' são obrigatórios." });
+    }
+
+    const latRaw = Number(latParam);
+    const lngRaw = Number(lngParam);
 
     if (isNaN(latRaw) || isNaN(lngRaw) || latRaw < -90 || latRaw > 90 || lngRaw < -180 || lngRaw > 180) {
       return res.status(400).json({ error: "Coordenadas inválidas. Utilize valores numéricos válidos." });
@@ -255,7 +263,7 @@ app.get("/api/weather", utilRateLimit, async (req, res) => {
     }
 
     // 2. Fetch location city name via Nominatim
-    let cityName = "Nova Serrana, MG";
+    let cityName = "Localização Atual";
     try {
       const geoRes = await fetch(
         `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=12&addressdetails=1`,
@@ -264,9 +272,13 @@ app.get("/api/weather", utilRateLimit, async (req, res) => {
       if (geoRes.ok) {
         const geoData = await geoRes.json();
         const addr = geoData.address || {};
-        const city = addr.city || addr.town || addr.municipality || addr.village || addr.suburb || "Nova Serrana";
-        const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : "MG");
-        cityName = `${city}, ${state}`;
+        const city = addr.city || addr.town || addr.municipality || addr.village || addr.suburb || "";
+        const state = addr.state_code || (addr.state ? addr.state.substring(0, 2).toUpperCase() : "");
+        if (city && state) {
+          cityName = `${city}, ${state}`;
+        } else if (city) {
+          cityName = city;
+        }
       }
     } catch {
       // Keep default or fallback
@@ -337,7 +349,7 @@ app.get("/api/weather", utilRateLimit, async (req, res) => {
     });
   } catch (err) {
     res.json({
-      cityName: "Nova Serrana, MG",
+      cityName: "Localização Atual",
       temp: 23,
       condition: "Tempo Estável",
       icon: "🌤️",

@@ -216,19 +216,26 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
   };
 
   const generateAlertMessage = () => {
-    const lat = gpsLocation?.lat || -19.8758;
-    const lng = gpsLocation?.lng || -44.9839;
-    const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
-    const wazeUrl = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
+    const hasGps = typeof gpsLocation?.lat === 'number' && typeof gpsLocation?.lng === 'number';
+    const lat = gpsLocation?.lat;
+    const lng = gpsLocation?.lng;
+    const mapUrl = hasGps ? `https://maps.google.com/?q=${lat},${lng}` : null;
+    const wazeUrl = hasGps ? `https://waze.com/ul?ll=${lat},${lng}&navigate=yes` : null;
     const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     const batteryStr = `🔋 Bateria do Celular: ${deviceBattery.level}%`;
 
+    const locationLines = hasGps
+      ? `📍 Minha localização:\n` +
+        `🗺️ Google Maps: ${mapUrl}\n` +
+        `🚗 Waze: ${wazeUrl}\n` +
+        (gpsLocation?.address ? `🏠 Endereço: ${gpsLocation.address}\n` : '')
+      : gpsLocation?.address
+      ? `📍 Endereço aproximado: ${gpsLocation.address}\n⚠️ Coordenadas GPS não disponíveis.\n`
+      : `⚠️ Localização GPS não disponível no momento do acionamento.\n`;
+
     return encodeURIComponent(
       `🚨 ALERTA DE EMERGÊNCIA (SOS MULHER) 🚨\nPreciso de ajuda urgente!\n` +
-      `📍 Minha localização:\n` +
-      `🗺️ Google Maps: ${mapUrl}\n` +
-      `🚗 Waze: ${wazeUrl}\n` +
-      (gpsLocation?.address ? `🏠 Endereço: ${gpsLocation.address}\n` : '') +
+      locationLines +
       `${batteryStr}\n` +
       `⏱️ Horário: ${time}`
     );
@@ -238,17 +245,18 @@ export const PanicButtonSection: React.FC<PanicButtonSectionProps> = ({
     setIsActivating(false);
     setCountdown(null);
 
-    const lat = gpsLocation?.lat || -19.8758;
-    const lng = gpsLocation?.lng || -44.9839;
-    const mapUrl = `https://maps.google.com/?q=${lat},${lng}`;
+    const hasGps = typeof gpsLocation?.lat === 'number' && typeof gpsLocation?.lng === 'number';
+    const lat = gpsLocation?.lat ?? null;
+    const lng = gpsLocation?.lng ?? null;
+    const mapUrl = hasGps ? `https://maps.google.com/?q=${lat},${lng}` : undefined;
 
     const newLog: PanicAlertLog = {
       id: Date.now().toString(),
       timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
       lat,
       lng,
-      accuracy: gpsLocation?.accuracy || 30,
-      address: gpsLocation?.address || 'Localização obtida',
+      accuracy: gpsLocation?.accuracy || null,
+      address: gpsLocation?.address || (hasGps ? 'Localização obtida' : 'GPS não disponível'),
       mapUrl,
       contactsNotifiedCount: contacts.length,
       status: 'ACTIVE',

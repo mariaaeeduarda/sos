@@ -12,7 +12,8 @@ import {
   Droplets,
   Plus,
   Trash2,
-  Check
+  Check,
+  X
 } from 'lucide-react';
 
 interface DisguiseScreensProps {
@@ -32,6 +33,11 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   const [calcOp, setCalcOp] = useState<string | null>(null);
   const [rawInputSeq, setRawInputSeq] = useState('');
 
+  // Discreet Unlock Dialog State
+  const [showPinModal, setShowPinModal] = useState(false);
+  const [enteredPin, setEnteredPin] = useState('');
+  const [pinError, setPinError] = useState(false);
+
   // Recipes State
   const [selectedRecipe, setSelectedRecipe] = useState<string | null>(null);
 
@@ -44,6 +50,35 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   const [newNoteText, setNewNoteText] = useState('');
   const [showAddNote, setShowAddNote] = useState(false);
 
+  const hashString = async (text: string): Promise<string> => {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(text);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  };
+
+  const getTargetHash = async (target?: string): Promise<string> => {
+    if (target && target.length === 64 && /^[0-9a-fA-F]+$/.test(target)) {
+      return target.toLowerCase();
+    }
+    return hashString(target || '190');
+  };
+
+  const handleVerifyPromptPin = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const target = await getTargetHash(customUnlockPin);
+    const current = await hashString(enteredPin.trim());
+    if (current === target) {
+      setShowPinModal(false);
+      setEnteredPin('');
+      setPinError(false);
+      onExitDisguise();
+    } else {
+      setPinError(true);
+    }
+  };
+
   // Calculator Logic
   const handleCalcClick = async (val: string) => {
     if (val === 'C') {
@@ -55,25 +90,13 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
     }
 
     if (val === '=') {
-      // Secret PIN trigger (default 190 or custom)
-      const encoder = new TextEncoder();
-      
-      const checkHash = async (text: string) => {
-        const data = encoder.encode(text);
-        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-      };
+      // Secret PIN trigger
+      const targetHash = await getTargetHash(customUnlockPin);
+      const rawHash = await hashString(rawInputSeq.trim());
+      const displayHash = await hashString(calcDisplay.trim());
 
-      // Nota de Segurança: O PIN é hasheado (SHA-256) antes de ser comparado com o hash salvo.
-      // O hash protege contra exposição casual no localStorage ou DevTools,
-      // mas não transforma um dispositivo comprometido em um ambiente 100% confiável.
-      
-      const rawHash = await checkHash(rawInputSeq);
-      const displayHash = await checkHash(calcDisplay);
-      
-      // Checa se o hash bate com o pin salvo
-      if (rawHash === customUnlockPin || displayHash === customUnlockPin) {
+      // Checa se o hash bate com o pin esperado
+      if (rawHash === targetHash || displayHash === targetHash) {
         onExitDisguise();
         return;
       }
@@ -103,7 +126,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
     }
 
     // Number or decimal
-    setRawInputSeq(prev => prev + val);
+    setRawInputSeq((prev) => prev + val);
     if (calcDisplay === '0' && val !== '.') {
       setCalcDisplay(val);
     } else {
@@ -111,16 +134,78 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
     }
   };
 
+  const renderPinModal = () => {
+    if (!showPinModal) return null;
+    return (
+      <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="bg-slate-900 border border-slate-700 rounded-3xl p-5 max-w-xs w-full text-slate-100 shadow-2xl space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-400">Desbloqueio de Segurança</span>
+            <button
+              onClick={() => {
+                setShowPinModal(false);
+                setEnteredPin('');
+                setPinError(false);
+              }}
+              className="text-slate-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <form onSubmit={handleVerifyPromptPin} className="space-y-3">
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              placeholder="Digite o PIN..."
+              value={enteredPin}
+              onChange={(e) => {
+                setEnteredPin(e.target.value);
+                setPinError(false);
+              }}
+              className="w-full bg-slate-800 border border-slate-700 focus:border-amber-400 text-center text-lg font-mono tracking-widest text-white py-2.5 px-3 rounded-2xl outline-none"
+            />
+            {pinError && (
+              <p className="text-[11px] text-rose-400 text-center font-medium">
+                PIN incorreto. Tente novamente.
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPinModal(false);
+                  setEnteredPin('');
+                  setPinError(false);
+                }}
+                className="flex-1 py-2 text-xs bg-slate-800 text-slate-300 rounded-xl hover:bg-slate-700 font-medium"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-2 text-xs bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl"
+              >
+                Confirmar
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  };
+
   // 1. CALCULATOR MODE
   if (mode === 'CALCULATOR') {
     return (
-      <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto select-none">
+      <div className="h-[100dvh] bg-slate-950 text-slate-100 flex flex-col justify-between p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto select-none relative">
+        {renderPinModal()}
         {/* Top hidden header with subtle restore option */}
         <div className="flex justify-between items-center pt-1 px-2">
-          <span className="text-xs font-mono text-slate-600">Calculadora Padrão</span>
+          <span className="text-xs font-mono text-slate-600">Calculadora</span>
           <button
-            onClick={onExitDisguise}
-            title="Voltar ao App"
+            onClick={() => setShowPinModal(true)}
+            title="Opções"
             className="p-2 text-slate-700 hover:text-slate-400 rounded-full transition opacity-40 hover:opacity-100 min-w-[36px] min-h-[36px] flex items-center justify-center touch-manipulation"
           >
             <Lock className="w-4 h-4" />
@@ -233,10 +318,6 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
             =
           </button>
         </div>
-
-        <p className="text-center text-[11px] text-slate-600 pb-1">
-          Dica: Digite 190 e pressione = para desbloquear o app
-        </p>
       </div>
     );
   }
@@ -244,7 +325,8 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   // 2. RECIPES MODE
   if (mode === 'RECIPES') {
     return (
-      <div className="min-h-[100dvh] bg-[#fdfbf7] text-stone-800 flex flex-col max-w-md mx-auto font-sans p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))]">
+      <div className="min-h-[100dvh] bg-[#fdfbf7] text-stone-800 flex flex-col max-w-md mx-auto font-sans p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] relative">
+        {renderPinModal()}
         <header className="flex justify-between items-center border-b border-amber-200 pb-3 mb-4">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 font-bold">
@@ -256,9 +338,9 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
             </div>
           </div>
           <button
-            onClick={onExitDisguise}
+            onClick={() => setShowPinModal(true)}
             className="opacity-30 hover:opacity-100 p-2 rounded-full text-stone-600 transition"
-            title="Restaurar"
+            title="Opções"
           >
             <Lock className="w-4 h-4" />
           </button>
@@ -345,15 +427,16 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
   // 3. WEATHER MODE
   if (mode === 'WEATHER') {
     return (
-      <div className="min-h-[100dvh] bg-gradient-to-b from-sky-500 to-blue-700 text-white flex flex-col p-5 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto">
+      <div className="min-h-[100dvh] bg-gradient-to-b from-sky-500 to-blue-700 text-white flex flex-col p-5 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto relative">
+        {renderPinModal()}
         <div className="flex justify-between items-center pt-2">
           <div className="flex items-center gap-1.5 text-xs text-sky-100 font-medium">
             <Cloud className="w-4 h-4" /> Previsão do Tempo
           </div>
           <button
-            onClick={onExitDisguise}
+            onClick={() => setShowPinModal(true)}
             className="opacity-30 hover:opacity-100 p-2 text-white transition"
-            title="Sair"
+            title="Opções"
           >
             <Lock className="w-4 h-4" />
           </button>
@@ -363,7 +446,7 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
           <Sun className="w-20 h-20 text-yellow-300 animate-pulse mb-2" />
           <div className="text-6xl font-light tracking-tighter">26°</div>
           <div className="text-lg font-medium text-sky-100 mt-1">Ensolarado com Poucas Nuvens</div>
-          <div className="text-xs text-sky-200 mt-1">São Paulo, Brasil • Máx 28° Mín 19°</div>
+          <div className="text-xs text-sky-200 mt-1">Previsão Local • Máx 28° Mín 19°</div>
 
           <div className="grid grid-cols-2 gap-4 w-full max-w-xs mt-8">
             <div className="bg-white/10 backdrop-blur-md rounded-2xl p-3 flex items-center gap-3">
@@ -409,7 +492,8 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
 
   // 4. NOTES MODE (FALLBACK)
   return (
-    <div className="min-h-[100dvh] bg-[#f8fafc] text-slate-800 flex flex-col p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto font-sans">
+    <div className="min-h-[100dvh] bg-[#f8fafc] text-slate-800 flex flex-col p-4 pt-[max(0.75rem,env(safe-area-inset-top,8px))] pb-[max(1rem,env(safe-area-inset-bottom,12px))] max-w-md mx-auto font-sans relative">
+      {renderPinModal()}
       <header className="flex justify-between items-center border-b border-slate-200 pb-3 mb-4">
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
@@ -428,9 +512,9 @@ export const DisguiseScreens: React.FC<DisguiseScreensProps> = ({
             <Plus className="w-4 h-4" />
           </button>
           <button
-            onClick={onExitDisguise}
+            onClick={() => setShowPinModal(true)}
             className="opacity-30 hover:opacity-100 p-2 text-slate-500 transition"
-            title="Sair"
+            title="Opções"
           >
             <Lock className="w-4 h-4" />
           </button>

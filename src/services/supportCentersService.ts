@@ -331,17 +331,14 @@ export function getNearestDelegacia(
 ): (SupportCenter & { distanceKm?: number; formattedDistance?: string; mapsUrl?: string }) | null {
   const allCenters = getAllSupportCenters();
   const delegacias = allCenters.filter((c) => c.category === 'DEAM' && c.id !== 'deam-online-nacional');
-  const fallback = delegacias.length > 0 ? delegacias[0] : allCenters[0] || null;
 
-  if (!fallback) return null;
   if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) {
-    return {
-      ...fallback,
-      mapsUrl: getDirectionsMapUrl(fallback.lat, fallback.lng, fallback.name),
-    };
+    return null;
   }
 
-  let closest = fallback;
+  if (delegacias.length === 0) return null;
+
+  let closest = delegacias[0];
   let minDistance = Infinity;
 
   for (const center of delegacias) {
